@@ -30,7 +30,8 @@ const trips: [string, string][] = [
 ];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 (async () => {
-  for (const [a, b] of trips) {
+  const [start, end] = [Number(process.argv[2] ?? 0), Number(process.argv[3] ?? trips.length)];
+  for (const [a, b] of trips.slice(start, end)) {
     try {
       const [from] = await searchPlaces(a); await pause(1200);
       const [to] = await searchPlaces(b, from); await pause(1200);

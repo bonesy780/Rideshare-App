@@ -29,7 +29,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npx tsx scripts/qa-probe.ts
+      - run: npx tsx scripts/qa-probe.ts 10 16
+        continue-on-error: true
+      - run: npx tsx scripts/qa-probe.ts 16 22
+        continue-on-error: true
+      - run: npx tsx scripts/traffic-probe.ts
+        continue-on-error: true
+      - run: npx tsx scripts/suggest-probe.ts
         continue-on-error: true
       - run: npm run build:web
         env:
