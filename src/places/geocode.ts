@@ -16,6 +16,8 @@ const COUNTRY_CODES = 'us,ca,mx';
 const NEAR_DEGREES = 0.6;
 
 type NominatimResult = {
+  category?: string;
+  type?: string;
   lat: string;
   lon: string;
   name?: string;
@@ -47,6 +49,15 @@ export function buildSearchUrl(
     params.set('bounded', '0');
   }
   return `${NOMINATIM_URL}?${params.toString()}`;
+}
+
+const AIRPORT_QUERY = /\b(airport|a[ée]roport|aeropuerto)\b/i;
+
+/** When the rider asks for an airport, put airports ahead of e.g. "Airport Freeway". */
+export function airportsFirst(query: string, results: NominatimResult[]): NominatimResult[] {
+  if (!AIRPORT_QUERY.test(query)) return results;
+  const isAirport = (r: NominatimResult) => r.category === 'aeroway' && r.type === 'aerodrome';
+  return [...results.filter(isAirport), ...results.filter((r) => !isAirport(r))];
 }
 
 export function parseSearchResults(results: NominatimResult[]): Place[] {
@@ -130,13 +141,46 @@ export function parsePhotonResults(features: PhotonFeature[]): Place[] {
     .filter((place) => Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
 }
 
+// Roughly the US, Canada and Mexico, so suggestions don't wander overseas.
+const NORTH_AMERICA_BBOX = '-170,14,-50,72';
+
 export function buildPhotonUrl(query: string, near?: { latitude: number; longitude: number } | null) {
-  const params = new URLSearchParams({ q: query, limit: '8', lang: 'en' });
+  const params = new URLSearchParams({ q: query, limit: '10', lang: 'en', bbox: NORTH_AMERICA_BBOX });
   if (near) {
     params.set('lat', near.latitude.toFixed(4));
     params.set('lon', near.longitude.toFixed(4));
   }
   return `${PHOTON_URL}?${params.toString()}`;
+}
+
+/**
+ * Suggestions while the rider types, for the drop-down. Photon is built for
+ * search-as-you-type (Nominatim's policy forbids it). Results near `near`
+ * come first.
+ */
+export async function suggestPlaces(
+  query: string,
+  near?: { latitude: number; longitude: number } | null,
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 3) return [];
+  const response = await fetch(buildPhotonUrl(trimmed, near), {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(`Suggestions failed (${response.status})`);
+  const places = parsePhotonResults((await response.json()).features ?? []);
+  // The same spot can come back twice (a building and its address).
+  const seen = new Set<string>();
+  return places
+    .filter((p) => {
+      const key = `${p.latitude.toFixed(4)},${p.longitude.toFixed(4)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 6);
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -159,7 +203,7 @@ export async function searchPlaces(
     try {
       const response = await fetch(buildSearchUrl(variant, near), { headers });
       if (!response.ok) throw new Error(`Address search failed (${response.status})`);
-      const places = parseSearchResults(await response.json());
+      const places = parseSearchResults(airportsFirst(variant, await response.json()));
       if (places.length > 0) return places;
     } catch {
       failures += 1;

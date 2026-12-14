@@ -148,9 +148,26 @@ test('Canadian airport trips match the real prices riders pay', () => {
   const average = quoteTrip(yvr, place(49.2827, -123.1207, 'ca'), { distanceKm: 12, durationMin: 27 });
   const fitted = average.estimates.find((e) => e.service.id === 'uberx')!.fare;
   assert.ok(Math.abs(fitted - 39) < 1, `fitted ${fitted}`);
+  // And UberXL there averages CA$55.
+  const fittedXl = average.estimates.find((e) => e.service.id === 'uberxl')!.fare;
+  assert.ok(Math.abs(fittedXl - 55) < 1, `fitted XL ${fittedXl}`);
 
   // Every Canadian airport carries a premium above the US one.
   for (const market of MARKETS.filter((m) => m.country === 'CA')) {
     for (const airport of market.airports) assert.ok((airport.premium ?? 0) > 1.15, airport.code);
   }
+});
+
+test('downtown spots near a small airport are not airport trips', () => {
+  const cnTower = { latitude: 43.6426, longitude: -79.3871, countryCode: 'ca', name: 'CN Tower', address: '290 Bremner Boulevard' };
+  const pearson = { latitude: 43.6809, longitude: -79.6119, name: 'Toronto Pearson International Airport', address: 'Mississauga' };
+  const quote = quoteTrip(cnTower, pearson, { distanceKm: 33, durationMin: 37 });
+  assert.equal(quote.airport?.code, 'YYZ');
+  // Billy Bishop itself still counts.
+  const ytz = { latitude: 43.6285, longitude: -79.3958, name: 'Billy Bishop Toronto City Airport' };
+  assert.equal(airportAt(ytz, quote.market)?.code, 'YTZ');
+  // A big airport's own name counts a few km from its centre.
+  const den = findMarket({ latitude: 39.74, longitude: -104.99 });
+  assert.equal(airportAt({ latitude: 39.8617, longitude: -104.6731 + 0.05, name: 'Denver International Airport' }, den)?.code, 'DEN');
+  assert.equal(airportAt({ latitude: 39.8617, longitude: -104.6731 + 0.05, name: 'Gaylord Rockies Resort' }, den), null);
 });

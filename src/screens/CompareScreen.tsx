@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 
 import { BookingLink, bookingLink } from '../booking/links';
 import { Car } from '../art/Car';
@@ -38,6 +39,8 @@ export function CompareScreen() {
   // up the phone doesn't see it.
   const [visit, setVisit] = useState(0);
   const hiddenAt = useRef<number | null>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const columnY = useRef(0);
   useEffect(() => {
     const startOver = () => {
       setFrom(null);
@@ -72,9 +75,10 @@ export function CompareScreen() {
     if (!from || !to) return;
     let cancelled = false;
     setLoading(true);
-    const level = demandLevel(new Date(), findMarket(from).timeZone);
+    const market = findMarket(from);
+    const level = demandLevel(new Date(), market.timeZone);
     setDemand(level);
-    getTrip(from, to, trafficFactor(level))
+    getTrip(from, to, trafficFactor(level) * (market.trafficScale ?? 1))
       .then((result) => !cancelled && setTrip(result))
       .catch(() => !cancelled && setError("Couldn't find a driving route. Try again in a moment."))
       .finally(() => !cancelled && setLoading(false));
@@ -92,9 +96,13 @@ export function CompareScreen() {
   return (
     <View style={styles.page}>
       <PhotoBackdrop />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroller}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         <HeroScene />
-        <View style={styles.column}>
+        <View style={styles.column} onLayout={(e) => (columnY.current = e.nativeEvent.layout.y)}>
           <SectionTitle>Where to?</SectionTitle>
           <View style={styles.glassCard}>
             <PlaceField
@@ -136,6 +144,15 @@ export function CompareScreen() {
 
           {trip && from && to && (
             <>
+              <View
+                onLayout={(e) => {
+                  // Bring the prices into view as soon as they're ready.
+                  scroller.current?.scrollTo({
+                    y: Math.max(0, columnY.current + e.nativeEvent.layout.y - 12),
+                    animated: true,
+                  });
+                }}
+              />
               <SectionTitle>Pick your ride</SectionTitle>
               <View style={styles.chips}>
                 <Chip>{trip.distanceKm.toFixed(1)} km</Chip>

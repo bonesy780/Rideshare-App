@@ -57,6 +57,8 @@ export type Airport = {
    * same trip in town, when it differs from AIRPORT_PREMIUM.
    */
   premium?: number;
+  /** The same for XL-size rides, which cost relatively less extra at airports. */
+  xlPremium?: number;
 };
 
 export type Market = {
@@ -82,6 +84,11 @@ export type Market = {
   taxiSource: string;
   /** True when this is a stand-in for an area with no market of its own. */
   fallback?: boolean;
+  /**
+   * How much slower real trips run than the routing service predicts, on top
+   * of the usual traffic allowance. 1 unless measured.
+   */
+  trafficScale?: number;
 };
 
 /** How much more an airport pickup or drop-off costs than the same trip in town. */
@@ -210,7 +217,16 @@ const airport = (
   longitude: number,
   rideshareFee: number,
   premium?: number,
-): Airport => ({ code, name, latitude, longitude, rideshareFee, ...(premium ? { premium } : {}) });
+  xlPremium?: number,
+): Airport => ({
+  code,
+  name,
+  latitude,
+  longitude,
+  rideshareFee,
+  ...(premium ? { premium } : {}),
+  ...(xlPremium ? { xlPremium } : {}),
+});
 
 type UsCity = {
   id: string;
@@ -224,6 +240,20 @@ type UsCity = {
   evidence: Market['evidence'];
   taxi?: Partial<TaxiInput>;
   taxiSource?: string;
+  trafficScale?: number;
+};
+
+// Where real trips take much longer than the free routing service predicts.
+// Uber's published average times against OSRM's for the same airport trips
+// (2026-12-14): JFK to Midtown 55 vs 31.7 min, LGA to Midtown East 36 vs
+// 16.9, Logan to Back Bay 20 vs 12.2, SFO to Union Square 31 vs 21.2, LAX to
+// downtown 36 vs 27.0. Divided by the usual 1.15 allowance, that gives these.
+// Elsewhere (SEA, ATL, AUS, HOU, DEN, YVR, YYZ, YUL, YEG...) OSRM matched.
+const TRAFFIC_SCALE: Record<string, number> = {
+  'new-york': 1.6,
+  boston: 1.4,
+  'san-francisco': 1.25,
+  'los-angeles': 1.15,
 };
 
 const ET = 'America/New_York';
@@ -616,6 +646,7 @@ function usMarket(city: UsCity): Market {
       taxi('US', { ...US_TYPICAL_TAXI, ...city.taxi }),
     ],
     evidence: city.evidence,
+    ...(TRAFFIC_SCALE[city.id] ? { trafficScale: TRAFFIC_SCALE[city.id] } : {}),
     taxiSource: city.taxi?.flag
       ? (city.taxiSource ?? `${city.name} meter rates`)
       : 'typical US meter rates',
@@ -657,15 +688,19 @@ type CaCity = {
 //   YYC CA$41, 20 km, 23 min -> 1.85    YEG CA$45, 30 km, 29 min -> 1.66
 //   YUL CA$41, 17 km, 25 min -> 1.43    YOW CA$32, 16 km, 20 min -> 1.31
 //   YWG CA$25, 11 km, 20 min -> 1.18    YHZ CA$58, 33 km, 28 min -> 1.68
-// Other Canadian airports use the median, 1.67. A rider's real YVR to Westin
+// XL rides cost relatively less extra: Uber's UberXL averages on the same
+// pages (YVR CA$55, YYZ 77, YYC 68, YEG 80, YUL 69, YOW 54, YWG 43, YHZ 83)
+// give XL premiums of 1.0 to 1.39, so XL sizes use those (median 1.17).
+// Other Canadian airports use the medians, 1.67 and 1.17. A rider's real YVR to Westin
 // Bayshore fare (CA$45, Dec 2026) was what showed the old 1.19 ran low here.
 export const CA_AIRPORT_PREMIUM = 1.67;
+export const CA_AIRPORT_XL_PREMIUM = 1.17;
 const CHECKED_CA = '2026-12-14';
 const MB = 'America/Winnipeg';
 const CA_CITIES: CaCity[] = [
   {
     id: 'calgary', name: 'Calgary', timeZone: 'America/Edmonton', at: [51.0447, -114.0719], radiusKm: 45, scale: 1.01,
-    airports: [airport('YYC', 'Calgary Airport', 51.1215, -114.0076, 4, 1.85)],
+    airports: [airport('YYC', 'Calgary Airport', 51.1215, -114.0076, 4, 1.85, 1.39)],
     // City of Calgary maximum: $4.50 for the first 120 m, then 23¢ per 120 m.
     taxi: { flag: 4.5, perDistance: 1.9167, stepMetres: 120, waitingPerHour: 41.4, confidence: 'official' },
     taxiSource: 'City of Calgary maximum meter rates',
@@ -673,7 +708,7 @@ const CA_CITIES: CaCity[] = [
   {
     id: 'toronto', name: 'Toronto', timeZone: 'America/Toronto', at: [43.6532, -79.3832], radiusKm: 45, scale: 1.12,
     airports: [
-      airport('YYZ', 'Pearson Airport', 43.6777, -79.6248, 4, 1.68),
+      airport('YYZ', 'Pearson Airport', 43.6777, -79.6248, 4, 1.68, 1.23),
       airport('YTZ', 'Billy Bishop Airport', 43.6275, -79.3962, 2),
     ],
     // City of Toronto: meters start at $4.25, then 25¢ per 143 m.
@@ -701,13 +736,13 @@ const CA_CITIES: CaCity[] = [
   },
   {
     id: 'ottawa', name: 'Ottawa–Gatineau', timeZone: 'America/Toronto', at: [45.4215, -75.6972], radiusKm: 35, scale: 1.17,
-    airports: [airport('YOW', 'Ottawa Airport', 45.3225, -75.6692, 5, 1.31)],
+    airports: [airport('YOW', 'Ottawa Airport', 45.3225, -75.6692, 5, 1.31, 1.07)],
     taxi: { flag: 4.0, perDistance: 1.9, waitingPerHour: 24, confidence: 'estimated' },
     taxiSource: 'Ottawa meter rates',
   },
   {
     id: 'montreal', name: 'Montréal', timeZone: 'America/Toronto', at: [45.5017, -73.5673], radiusKm: 40, scale: 1.39,
-    airports: [airport('YUL', 'Montréal-Trudeau Airport', 45.4706, -73.7408, 4, 1.43)],
+    airports: [airport('YUL', 'Montréal-Trudeau Airport', 45.4706, -73.7408, 4, 1.43, 1.11)],
     // Commission des transports du Québec, daytime, taxes in (since 2022-09-12).
     taxi: { flag: 4.1, perDistance: 2.05, waitingPerHour: 46.2, confidence: 'official' },
     taxiSource: 'Québec regulated meter rates',
@@ -720,13 +755,13 @@ const CA_CITIES: CaCity[] = [
   },
   {
     id: 'halifax', name: 'Halifax', timeZone: 'America/Halifax', at: [44.6488, -63.5752], radiusKm: 35, scale: 1.22,
-    airports: [airport('YHZ', 'Halifax Airport', 44.8808, -63.5086, 4, 1.68)],
+    airports: [airport('YHZ', 'Halifax Airport', 44.8808, -63.5086, 4, 1.68, 1.0)],
     taxi: { flag: 3.8, perDistance: 1.8, waitingPerHour: 29.4, confidence: 'estimated' },
     taxiSource: 'Halifax meter rates',
   },
   {
     id: 'winnipeg', name: 'Winnipeg', timeZone: MB, at: [49.8951, -97.1384], radiusKm: 35, scale: 1.17,
-    airports: [airport('YWG', 'Winnipeg Airport', 49.91, -97.2399, 4, 1.18)],
+    airports: [airport('YWG', 'Winnipeg Airport', 49.91, -97.2399, 4, 1.18, 1.04)],
     // City of Winnipeg maximum: $3.95, then 19¢ per 100 m or per 20 s waiting.
     taxi: { flag: 3.95, perDistance: 1.9, waitingPerHour: 34.2, confidence: 'official' },
     taxiSource: 'City of Winnipeg maximum meter rates',
@@ -745,7 +780,7 @@ const CA_CITIES: CaCity[] = [
   },
   {
     id: 'vancouver', name: 'Metro Vancouver', timeZone: 'America/Vancouver', at: [49.2827, -123.1207], radiusKm: 45, scale: 1.07,
-    airports: [airport('YVR', 'Vancouver Airport', 49.1967, -123.1815, 4, 1.99)],
+    airports: [airport('YVR', 'Vancouver Airport', 49.1967, -123.1815, 4, 1.99, 1.34)],
     // BC Passenger Transportation Board Rule 9, GST in: $3.75 for the first
     // 45.95 m, then 10¢ per 45.95 m; $38.93 per hour waiting.
     taxi: { flag: 3.75, perDistance: 2.1763, stepMetres: 45.95, waitingPerHour: 38.93, confidence: 'official' },
@@ -769,7 +804,11 @@ function caMarket(city: CaCity): Market {
     latitude: city.at[0],
     longitude: city.at[1],
     radiusKm: city.radiusKm,
-    airports: city.airports.map((a) => ({ ...a, premium: a.premium ?? CA_AIRPORT_PREMIUM })),
+    airports: city.airports.map((a) => ({
+      ...a,
+      premium: a.premium ?? CA_AIRPORT_PREMIUM,
+      xlPremium: a.xlPremium ?? CA_AIRPORT_XL_PREMIUM,
+    })),
     services: [
       // Edmonton's fitted Uber and Lyft rates, every size, scaled to this city.
       ...EDMONTON_SERVICES.filter((s) => s.rates.kind === 'rideshare').map((s) => ({
@@ -793,7 +832,7 @@ export const EDMONTON: Market = {
   latitude: 53.5461,
   longitude: -113.4938,
   radiusKm: 45,
-  airports: [airport('YEG', 'Edmonton Airport', 53.3097, -113.58, 3.25, 1.66)],
+  airports: [airport('YEG', 'Edmonton Airport', 53.3097, -113.58, 3.25, 1.66, 1.26)],
   services: EDMONTON_SERVICES,
   evidence: 'quotes',
   taxiSource: 'City of Edmonton meter rates',
@@ -929,9 +968,28 @@ export function findMarket(place: LatLng & { countryCode?: string }): Market {
   return best ?? FALLBACKS[country ?? nearest.country];
 }
 
-/** The airport at a place in this market, if the place is at one. */
-export function airportAt(place: LatLng, market: Market, radiusKm = 3): Airport | null {
-  return market.airports.find((a) => kmBetween(place, a) <= radiusKm) ?? null;
+const AIRPORT_WORDS = /\b(airport|a[ée]roport|aeropuerto|terminal)\b/i;
+
+/**
+ * The airport at a place in this market, if the place is at one: right by the
+ * terminal, or a little further out when the place is named as the airport
+ * (big airports spread several km). A city-centre spot near a small airport,
+ * like downtown Toronto by Billy Bishop, doesn't count.
+ */
+export function airportAt(
+  place: LatLng & { name?: string; address?: string },
+  market: Market,
+  radiusKm = 1.5,
+): Airport | null {
+  const label = `${place.name ?? ''} ${place.address ?? ''}`;
+  return (
+    market.airports.find((a) => {
+      const km = kmBetween(place, a);
+      if (km <= radiusKm) return true;
+      const named = AIRPORT_WORDS.test(label) || new RegExp(`\\b${a.code}\\b`).test(label);
+      return named && km <= 8;
+    }) ?? null
+  );
 }
 
 export function marketById(id: string): Market | undefined {

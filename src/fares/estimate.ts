@@ -41,6 +41,8 @@ export type EstimateOptions = {
   airportFee?: number;
   /** The airport's own premium over in-town prices (AIRPORT_PREMIUM if not given). */
   airportPremium?: number;
+  /** The airport's premium for XL-size rides, when it differs. */
+  airportXlPremium?: number;
   /** How well real prices back this market's numbers; thinner evidence widens ranges. */
   evidence?: Market['evidence'];
   /** True for a stand-in market outside every covered city. */
@@ -86,6 +88,7 @@ export function estimateFare(
     airport = false,
     airportFee,
     airportPremium = AIRPORT_PREMIUM,
+    airportXlPremium,
     evidence = 'quotes',
     fallback = false,
   }: EstimateOptions = {},
@@ -102,8 +105,9 @@ export function estimateFare(
   }
   // Airport pickups and drop-offs cost more than the same trip in town (see
   // AIRPORT_PREMIUM in markets.ts), plus the airport's own fee.
+  const premium = service.seats >= 6 ? (airportXlPremium ?? airportPremium) : airportPremium;
   const fare = atAirport
-    ? roundToCents(rideshareFare(trip, rates) * airportPremium + (airportFee ?? AIRPORT_FEE))
+    ? roundToCents(rideshareFare(trip, rates) * premium + (airportFee ?? AIRPORT_FEE))
     : rideshareFare(trip, rates);
   const band = rideshareBand(demand);
   const widen = EVIDENCE_WIDENING[fallback ? 'fallback' : evidence];
@@ -143,8 +147,8 @@ export type TripQuote = {
  * currency-local rates, airport fees and evidence-based ranges.
  */
 export function quoteTrip(
-  from: { latitude: number; longitude: number; countryCode?: string },
-  to: { latitude: number; longitude: number },
+  from: { latitude: number; longitude: number; countryCode?: string; name?: string; address?: string },
+  to: { latitude: number; longitude: number; name?: string; address?: string },
   trip: Trip,
   { minSeats = 1, demand = 'normal' }: { minSeats?: number; demand?: DemandLevel } = {},
 ): TripQuote {
@@ -154,6 +158,7 @@ export function quoteTrip(
     demand,
     airportFee: airport?.rideshareFee,
     airportPremium: airport?.premium,
+    airportXlPremium: airport?.xlPremium,
     evidence: market.evidence,
     fallback: market.fallback,
   });
