@@ -130,13 +130,46 @@ export function parsePhotonResults(features: PhotonFeature[]): Place[] {
     .filter((place) => Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
 }
 
+// Roughly the US, Canada and Mexico, so suggestions don't wander overseas.
+const NORTH_AMERICA_BBOX = '-170,14,-50,72';
+
 export function buildPhotonUrl(query: string, near?: { latitude: number; longitude: number } | null) {
-  const params = new URLSearchParams({ q: query, limit: '8', lang: 'en' });
+  const params = new URLSearchParams({ q: query, limit: '10', lang: 'en', bbox: NORTH_AMERICA_BBOX });
   if (near) {
     params.set('lat', near.latitude.toFixed(4));
     params.set('lon', near.longitude.toFixed(4));
   }
   return `${PHOTON_URL}?${params.toString()}`;
+}
+
+/**
+ * Suggestions while the rider types, for the drop-down. Photon is built for
+ * search-as-you-type (Nominatim's policy forbids it). Results near `near`
+ * come first.
+ */
+export async function suggestPlaces(
+  query: string,
+  near?: { latitude: number; longitude: number } | null,
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 3) return [];
+  const response = await fetch(buildPhotonUrl(trimmed, near), {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(`Suggestions failed (${response.status})`);
+  const places = parsePhotonResults((await response.json()).features ?? []);
+  // The same spot can come back twice (a building and its address).
+  const seen = new Set<string>();
+  return places
+    .filter((p) => {
+      const key = `${p.latitude.toFixed(4)},${p.longitude.toFixed(4)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 6);
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
