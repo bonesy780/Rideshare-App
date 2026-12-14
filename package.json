@@ -24,7 +24,7 @@
     "web": "expo start --web",
     "test": "tsx --test src/**/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export --platform web"
+    "build:web": "expo export --platform web && node scripts/finish-web.js"
   },
   "private": true
 }

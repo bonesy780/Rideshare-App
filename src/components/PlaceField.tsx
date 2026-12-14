@@ -99,6 +99,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   input: {
     flex: 1,
+    // Lets the box shrink on narrow screens instead of pushing the button out.
+    minWidth: 0,
     borderWidth: 1,
     borderColor: '#ccc',
     borderRadius: 8,
