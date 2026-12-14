@@ -3,7 +3,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { BookingLink, bookingLink } from '../booking/links';
 import { Car } from '../art/Car';
-import { CityBackdrop } from '../art/CityBackdrop';
+import { PhotoBackdrop } from '../art/PhotoBackdrop';
 import { HeroScene } from '../art/HeroScene';
 import { LoadingRoad } from '../art/LoadingRoad';
 import { PlaceField } from '../components/PlaceField';
@@ -57,7 +57,7 @@ export function CompareScreen() {
 
   return (
     <View style={styles.page}>
-      <CityBackdrop />
+      <PhotoBackdrop />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <HeroScene />
         <View style={styles.column}>
