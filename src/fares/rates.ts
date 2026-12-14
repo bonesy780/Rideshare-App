@@ -5,8 +5,13 @@
 // https://webdocs.edmonton.ca/bylaws/17400-Vehicle-for-Hire-Bylaw-C-20250401.pdf
 //
 // Uber and Lyft do not publish Edmonton rate cards, so their numbers are
-// starting values to be calibrated against real quotes from the apps.
-// Update `checked` whenever a value is confirmed.
+// fitted to real quotes. Calibration trips so far:
+// - Lyft, 2026-12-13 (Sunday evening, no surge): 1958 121 St SW to River Cree
+//   Casino, 20.1 km / 31 min. Standard $19.93, XL $47.93.
+// - Uber's published average UberX fare for short Edmonton trips (about
+//   4 km / 11 min): about $11.
+// Add more quotes here and refit when estimates drift. Update `checked`
+// whenever a value is confirmed.
 
 export type MeteredTaxiRates = {
   kind: 'metered-taxi';
@@ -52,14 +57,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 4,
     rates: {
       kind: 'rideshare',
-      baseFare: 2.75,
-      perKm: 0.95,
-      perMinute: 0.22,
-      bookingFee: 2.75,
-      minimumFare: 8.0,
+      baseFare: 3.6,
+      perKm: 0.47,
+      perMinute: 0.1,
+      bookingFee: 4.5,
+      minimumFare: 5.0,
     },
     confidence: 'estimated',
-    checked: '2026-11-14',
+    checked: '2026-12-13',
   },
   {
     id: 'uberxl',
@@ -68,14 +73,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 6,
     rates: {
       kind: 'rideshare',
-      baseFare: 4.5,
-      perKm: 1.55,
-      perMinute: 0.35,
-      bookingFee: 2.75,
-      minimumFare: 12.0,
+      baseFare: 6.25,
+      perKm: 1.38,
+      perMinute: 0.31,
+      bookingFee: 4.5,
+      minimumFare: 10.0,
     },
     confidence: 'estimated',
-    checked: '2026-11-14',
+    checked: '2026-12-13',
   },
   {
     id: 'lyft',
@@ -84,14 +89,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 4,
     rates: {
       kind: 'rideshare',
-      baseFare: 2.5,
-      perKm: 0.92,
-      perMinute: 0.21,
-      bookingFee: 2.75,
-      minimumFare: 7.5,
+      baseFare: 3.5,
+      perKm: 0.45,
+      perMinute: 0.1,
+      bookingFee: 4.5,
+      minimumFare: 5.0,
     },
     confidence: 'estimated',
-    checked: '2026-11-14',
+    checked: '2026-12-13',
   },
   {
     id: 'lyft-xl',
@@ -100,14 +105,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 6,
     rates: {
       kind: 'rideshare',
-      baseFare: 4.25,
-      perKm: 1.5,
-      perMinute: 0.34,
-      bookingFee: 2.75,
-      minimumFare: 11.5,
+      baseFare: 6.0,
+      perKm: 1.35,
+      perMinute: 0.3,
+      bookingFee: 4.5,
+      minimumFare: 10.0,
     },
     confidence: 'estimated',
-    checked: '2026-11-14',
+    checked: '2026-12-13',
   },
   {
     id: 'taxi',

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { estimateAll, rideshareFare, taxiFare } from './estimate';
-import { MeteredTaxiRates, RideshareRates } from './rates';
+import { EDMONTON_SERVICES, MeteredTaxiRates, RideshareRates } from './rates';
 
 const taxiRates: MeteredTaxiRates = {
   kind: 'metered-taxi',
@@ -79,4 +79,15 @@ test('estimateAll can require larger vehicles', () => {
 test('estimateAll rejects impossible trips', () => {
   assert.throws(() => estimateAll({ distanceKm: -1, durationMin: 5 }));
   assert.throws(() => estimateAll({ distanceKm: Number.NaN, durationMin: 5 }));
+});
+
+test('Edmonton estimates stay close to the real quotes they were fitted to', () => {
+  const fareFor = (id: string, trip: { distanceKm: number; durationMin: number }) =>
+    estimateAll(trip).find((e) => e.service.id === id)!.fare;
+  const riverCree = { distanceKm: 20.1, durationMin: 31 };
+  assert.ok(Math.abs(fareFor('lyft', riverCree) - 19.93) <= 1, 'Lyft to River Cree');
+  assert.ok(Math.abs(fareFor('lyft-xl', riverCree) - 47.93) <= 2.5, 'Lyft XL to River Cree');
+  const shortTrip = { distanceKm: 4.2, durationMin: 11 };
+  assert.ok(Math.abs(fareFor('uberx', shortTrip) - 11) <= 1, 'short UberX trip');
+  assert.ok(EDMONTON_SERVICES.length > 0);
 });
