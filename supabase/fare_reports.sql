@@ -20,6 +20,10 @@ create table if not exists public.fare_reports (
 -- delete them through it; read them in the dashboard or with the service key.
 alter table public.fare_reports enable row level security;
 
+-- Newer Supabase projects don't grant table access to the public key
+-- automatically, so allow adding rows explicitly (and nothing else).
+grant insert on public.fare_reports to anon;
+
 drop policy if exists "Anyone can add a fare report" on public.fare_reports;
 create policy "Anyone can add a fare report"
   on public.fare_reports

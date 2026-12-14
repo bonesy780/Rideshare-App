@@ -35,18 +35,22 @@ jobs:
           # defaults live in src/reports/report.ts.
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
-      # Confirms the fare_reports table exists so shared prices can be saved.
-      # Read-only; it never fails the build.
+      # Confirms riders' price reports can be saved, without saving one: it
+      # sends a report with an impossible price ($0). If the table exists and
+      # the public key may add rows, the database rejects it only for the
+      # price check (code 23514). Never fails the build.
       - name: Check price-sharing database
         continue-on-error: true
         run: |
-          code=$(curl -s -o /tmp/sb.json -w '%{http_code}' \
-            "https://vjsfzxkkhtvxeguttlny.supabase.co/rest/v1/fare_reports?select=id&limit=0" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
-          if [ "$code" = "200" ]; then
-            echo "::notice title=Price sharing::fare_reports table found (HTTP 200)"
+          code=$(curl -s -o /tmp/sb.json -w '%{http_code}' -X POST \
+            "https://vjsfzxkkhtvxeguttlny.supabase.co/rest/v1/fare_reports" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+            -d '{"service_id":"lyft","quoted_price":0,"estimated_price":0,"distance_km":1,"duration_min":1,"pickup_lat":0,"pickup_lng":0,"dropoff_lat":0,"dropoff_lng":0,"reported_at":"2026-01-01T00:00:00Z"}')
+          if grep -q '"23514"' /tmp/sb.json; then
+            echo "::notice title=Price sharing::Reports can be saved (table found, public key may add rows)"
           else
-            echo "::warning title=Price sharing::fare_reports check returned HTTP $code: $(head -c 300 /tmp/sb.json)"
+            echo "::warning title=Price sharing::Reports can't be saved yet (HTTP $code): $(head -c 300 /tmp/sb.json)"
           fi
         env:
           KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqc2Z6eGtraHR2eGVndXR0bG55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDU3MTIsImV4cCI6MjExMjc4MTcxMn0.HslhKFtWKidaf-QEJAVxrBBr-8hCGqD6SrsMJaJCYyg
