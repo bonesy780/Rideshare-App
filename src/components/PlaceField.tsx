@@ -10,9 +10,11 @@ type Props = {
   placeholder: string;
   place: Place | null;
   onChange: (place: Place | null) => void;
+  /** Rank results near this place first, e.g. the pickup when choosing a drop-off. */
+  near?: Place | null;
 };
 
-export function PlaceField({ label, placeholder, place, onChange }: Props) {
+export function PlaceField({ label, placeholder, place, onChange, near }: Props) {
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [searching, setSearching] = useState(false);
@@ -23,9 +25,9 @@ export function PlaceField({ label, placeholder, place, onChange }: Props) {
     setSearching(true);
     setMessage(null);
     try {
-      const found = await searchPlaces(text);
+      const found = await searchPlaces(text, near);
       setResults(found);
-      if (found.length === 0) setMessage('No matches in Edmonton. Try a street address.');
+      if (found.length === 0) setMessage('No matches. Try a street address with the city.');
     } catch {
       setMessage("Couldn't search right now. Check your connection and try again.");
     } finally {

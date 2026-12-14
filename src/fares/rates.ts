@@ -1,4 +1,5 @@
-// Fare rules for each service in Edmonton.
+// Fare rules for each service in Edmonton, the first market the app covered and
+// the one other Canadian markets are scaled from (see markets.ts).
 //
 // Taxi rates come from the City of Edmonton Vehicle for Hire Bylaw 17400,
 // Schedule A (consolidated April 1, 2025):
@@ -15,8 +16,10 @@
 
 export type MeteredTaxiRates = {
   kind: 'metered-taxi';
-  /** Charge when the meter starts, covering the first `incrementMetres`. */
+  /** Charge when the meter starts, covering the first `initialMetres` (or `incrementMetres`). */
   initialCharge: number;
+  /** Distance the initial charge covers, when it differs from `incrementMetres`. */
+  initialMetres?: number;
   incrementMetres: number;
   /** Charge for each further `incrementMetres` driven. */
   incrementCharge: number;
@@ -24,6 +27,8 @@ export type MeteredTaxiRates = {
   waitingPerHour: number;
   /** Extra percentage on the metered fare, e.g. 0.1329 for 13.29%. */
   fuelSurcharge: number;
+  /** Flat amount added to every trip, e.g. New York's MTA and improvement surcharges. */
+  extras?: number;
 };
 
 export type RideshareRates = {

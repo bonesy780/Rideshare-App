@@ -1,4 +1,5 @@
 import { Trip } from '../fares/estimate';
+import { airportAt, findMarket, kmBetween } from '../fares/markets';
 import { Place } from './types';
 
 // Driving distance and time come from the free OSRM demo server, which needs
@@ -10,10 +11,6 @@ const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
 // OSRM assumes empty roads. City trips take longer with lights and traffic,
 // so callers stretch its time with a factor from src/fares/demand.ts.
 const DEFAULT_TRAFFIC_FACTOR = 1.15;
-
-// Edmonton International Airport terminal.
-const YEG = { latitude: 53.3097, longitude: -113.58 };
-const AIRPORT_RADIUS_KM = 3;
 
 type OsrmResponse = {
   code: string;
@@ -38,18 +35,16 @@ export function parseRoute(response: OsrmResponse, trafficFactor = DEFAULT_TRAFF
 }
 
 /** Straight-line distance in km between two places. */
-export function distanceKm(a: Pick<Place, 'latitude' | 'longitude'>, b: Pick<Place, 'latitude' | 'longitude'>) {
-  const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = rad(b.latitude - a.latitude);
-  const dLng = rad(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
+export function distanceKm(
+  a: Pick<Place, 'latitude' | 'longitude'>,
+  b: Pick<Place, 'latitude' | 'longitude'>,
+): number {
+  return kmBetween(a, b);
 }
 
+/** True when the place is at one of its market's airports. */
 export function isAirport(place: Place): boolean {
-  return distanceKm(place, YEG) <= AIRPORT_RADIUS_KM;
+  return airportAt(place, findMarket(place)) !== null;
 }
 
 export async function getTrip(

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 import { demandLevel, rideshareBand, trafficFactor } from './demand';
 import { AIRPORT_FEE, estimateFare } from './estimate';
+import { AIRPORT_PREMIUM } from './markets';
 import { EDMONTON_SERVICES } from './rates';
 
 // A moment at the given Edmonton wall-clock time, whatever the UTC offset
@@ -45,11 +46,21 @@ test('busier times mean slower trips and wider price ranges', () => {
   assert.ok(rideshareBand('busy').high > rideshareBand('normal').high);
 });
 
-test('airport trips add the airport fee to Uber and Lyft only', () => {
+test('airport trips add the airport premium and fee to Uber and Lyft only', () => {
   const trip = { distanceKm: 30, durationMin: 30 };
   const lyft = EDMONTON_SERVICES.find((s) => s.id === 'lyft')!;
   const taxi = EDMONTON_SERVICES.find((s) => s.id === 'taxi')!;
-  const diff = estimateFare(trip, lyft, { airport: true }).fare - estimateFare(trip, lyft).fare;
-  assert.ok(Math.abs(diff - AIRPORT_FEE) < 0.01);
+  const town = estimateFare(trip, lyft).fare;
+  const atAirport = estimateFare(trip, lyft, { airport: true }).fare;
+  assert.ok(Math.abs(atAirport - (town * AIRPORT_PREMIUM + AIRPORT_FEE)) < 0.01);
+  const otherFee = estimateFare(trip, lyft, { airportFee: 5 }).fare;
+  assert.ok(Math.abs(otherFee - (town * AIRPORT_PREMIUM + 5)) < 0.01);
   assert.equal(estimateFare(trip, taxi, { airport: true }).fare, estimateFare(trip, taxi).fare);
+});
+
+test('demand follows the market\'s own clock', () => {
+  // 07:00 Tuesday in New York is 05:00 or 06:00 in Edmonton: rush hour there, not here.
+  const when = new Date('2026-12-15T12:00:00Z');
+  assert.equal(demandLevel(when, 'America/New_York'), 'busy');
+  assert.notEqual(demandLevel(when, 'America/Edmonton'), 'busy');
 });

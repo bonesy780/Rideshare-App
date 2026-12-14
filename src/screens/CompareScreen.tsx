@@ -9,8 +9,9 @@ import { LoadingRoad } from '../art/LoadingRoad';
 import { PlaceField } from '../components/PlaceField';
 import { ReportPrice } from '../components/ReportPrice';
 import { DemandLevel, demandLevel, trafficFactor } from '../fares/demand';
-import { estimateAll, FareEstimate, Trip } from '../fares/estimate';
-import { getTrip, isAirport } from '../places/route';
+import { FareEstimate, quoteTrip, Trip } from '../fares/estimate';
+import { findMarket } from '../fares/markets';
+import { getTrip } from '../places/route';
 import { Place } from '../places/types';
 import { buildReport } from '../reports/report';
 import { colors, onProviderColors, providerColors } from '../theme';
@@ -37,7 +38,7 @@ export function CompareScreen() {
     if (!from || !to) return;
     let cancelled = false;
     setLoading(true);
-    const level = demandLevel(new Date());
+    const level = demandLevel(new Date(), findMarket(from).timeZone);
     setDemand(level);
     getTrip(from, to, trafficFactor(level))
       .then((result) => !cancelled && setTrip(result))
@@ -48,8 +49,11 @@ export function CompareScreen() {
     };
   }, [from, to]);
 
-  const airport = !!from && !!to && (isAirport(from) || isAirport(to));
-  const estimates = trip ? estimateAll(trip, undefined, bigCar ? 5 : 1, { demand, airport }) : [];
+  const quote =
+    trip && from && to ? quoteTrip(from, to, trip, { minSeats: bigCar ? 5 : 1, demand }) : null;
+  const estimates = quote?.estimates ?? [];
+  const market = quote?.market;
+  const airport = quote?.airport;
 
   return (
     <View style={styles.page}>
@@ -70,6 +74,7 @@ export function CompareScreen() {
               placeholder="Drop-off address or place"
               place={to}
               onChange={setTo}
+              near={from}
             />
             <View style={styles.toggleRow}>
               {[
@@ -98,12 +103,26 @@ export function CompareScreen() {
               <View style={styles.chips}>
                 <Chip>{trip.distanceKm.toFixed(1)} km</Chip>
                 <Chip>{trip.durationMin} min</Chip>
-                {airport && <Chip>+$3.25 airport fee</Chip>}
+                {market && (
+                  <Chip>
+                    {market.fallback ? 'Rough prices' : market.name} · {market.currency}
+                  </Chip>
+                )}
+                {airport && airport.rideshareFee > 0 && (
+                  <Chip>
+                    +{money(airport.rideshareFee)} {airport.code} fee
+                  </Chip>
+                )}
                 {demand === 'busy' && <Chip tone="warn">Busy time: surge likely</Chip>}
               </View>
               {estimates.map((estimate, index) => {
                 const { service } = estimate;
-                const link = bookingLink(service, from, to);
+                const link = bookingLink(
+                  service,
+                  from,
+                  to,
+                  market && !market.fallback ? market.name : from.address,
+                );
                 return (
                   <View key={service.id}>
                     <EstimateRow
@@ -130,7 +149,8 @@ export function CompareScreen() {
                 Tap a fare to open that app with your trip filled in. Prices are estimates before
                 tips. Uber and Lyft charge more when busy (surge pricing), so check the app before
                 you book, and tell us what it showed to make these estimates better. Taxi prices use
-                the City of Edmonton meter rates.
+                {' '}
+                {market?.taxiSource ?? 'local meter rates'}.
               </Text>
             </>
           )}

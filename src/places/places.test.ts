@@ -22,11 +22,26 @@ const kingsway: Place = {
   longitude: -113.5065,
 };
 
-test('address search is limited to the Edmonton area', () => {
+test('address search covers the US, Canada and Mexico', () => {
   const url = new URL(buildSearchUrl('Kingsway Mall'));
   assert.equal(url.searchParams.get('q'), 'Kingsway Mall');
-  assert.equal(url.searchParams.get('bounded'), '1');
-  assert.equal(url.searchParams.get('countrycodes'), 'ca');
+  assert.equal(url.searchParams.get('countrycodes'), 'us,ca,mx');
+  assert.equal(url.searchParams.get('viewbox'), null);
+});
+
+test('address search ranks results near the pickup first without excluding others', () => {
+  const url = new URL(buildSearchUrl('Union Station', downtown));
+  const [west, north, east, south] = url.searchParams.get('viewbox')!.split(',').map(Number);
+  assert.ok(west < downtown.longitude && downtown.longitude < east);
+  assert.ok(south < downtown.latitude && downtown.latitude < north);
+  assert.equal(url.searchParams.get('bounded'), '0');
+});
+
+test('search results keep the country code', () => {
+  const [place] = parseSearchResults([
+    { lat: '43.65', lon: '-79.38', display_name: 'Union Station, Toronto', address: { country_code: 'ca' } },
+  ]);
+  assert.equal(place.countryCode, 'ca');
 });
 
 test('search results become places, skipping bad coordinates', () => {

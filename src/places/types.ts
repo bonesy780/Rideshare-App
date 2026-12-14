@@ -5,4 +5,6 @@ export type Place = {
   address: string;
   latitude: number;
   longitude: number;
+  /** Two-letter country code from the address search, e.g. "ca", when known. */
+  countryCode?: string;
 };
