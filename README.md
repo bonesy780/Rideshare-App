@@ -1,6 +1,6 @@
 # Rideshare
 
-A website and phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. Starting with Edmonton.
+A website and phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. **Compare every ride. Pay less, ride better.**
 
 ## Website
 

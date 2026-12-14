@@ -24,7 +24,7 @@
       "favicon": "./assets/favicon.png",
       "output": "single",
       "name": "Rideshare",
-      "description": "Compare Uber, Lyft and taxi fares in Edmonton."
+      "description": "Compare every ride. Pay less, ride better. Uber, Lyft and taxi fares side by side."
     },
     "experiments": {
       "baseUrl": "/Rideshare-App"
