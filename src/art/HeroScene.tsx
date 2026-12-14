@@ -202,10 +202,12 @@ export function HeroScene() {
       <View style={styles.titleBlock}>
         <View style={styles.kickerRow}>
           <View style={styles.kickerStripe} />
-          <Text style={styles.kicker}>EDMONTON · UBER · LYFT · CABS</Text>
+          <Text style={styles.kicker}>UBER · LYFT · TAXIS · SIDE BY SIDE</Text>
         </View>
         <Text style={styles.title}>RIDESHARE</Text>
-        <Text style={styles.subtitle}>Find the cheapest ride in seconds. Tap it. Go.</Text>
+        <Text style={styles.subtitle}>
+          Compare every ride. <Text style={styles.sloganPunch}>Pay less, ride better.</Text>
+        </Text>
       </View>
 
       {racers.map((racer, i) => (
@@ -243,7 +245,8 @@ const styles = StyleSheet.create({
     textShadowRadius: 18,
     textShadowOffset: { width: 0, height: 0 },
   },
-  subtitle: { color: colors.muted, fontSize: 15, marginTop: 2, fontWeight: '600' },
+  subtitle: { color: colors.text, fontSize: 17, marginTop: 2, fontWeight: '700' },
+  sloganPunch: { color: colors.cyan },
   lane: {
     position: 'absolute',
     top: ROAD_TOP + ROAD_HEIGHT / 2 - 2,
