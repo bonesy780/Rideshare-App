@@ -37,4 +37,12 @@ The website is built from this same code and published to GitHub Pages at https:
 
 Address search uses OpenStreetMap's free [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) service and driving routes use the free [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server). Neither needs an API key, but both are only meant for light use, so switch `src/places/` to Google Maps or Mapbox before a public launch.
 
+### Making estimates more accurate
+
+- **Time of day** (`src/fares/demand.ts`): rush hours and Friday/Saturday late nights count as busy, which means slower trips and a wider price range for Uber and Lyft surges. Small hours count as quiet.
+- **Airport:** trips starting or ending at Edmonton International add the $3.25 airport fee to Uber and Lyft.
+- **Real prices from riders:** after someone taps a fare, the app asks what Uber or Lyft actually showed. Reports go to a Supabase table (`supabase/fare_reports.sql`) and are used to refit `rates.ts`. To switch this on, set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (locally in `.env`, and as repository variables for the website build).
+
+Uber's API terms forbid using it for price comparison, and Lyft's public API has been retired, so live prices can't be pulled legitimately. Estimates plus real reports are the accurate, allowed route.
+
 Prices shown are estimates. Real fares vary with surge pricing, traffic and route.

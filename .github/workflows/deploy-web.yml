@@ -30,6 +30,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:web
+        env:
+          # Where riders' real-price reports are saved. Set these under
+          # Settings > Secrets and variables > Actions > Variables.
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       # GitHub Pages serves 404.html for unknown paths; reuse the app page.
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
