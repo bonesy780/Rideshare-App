@@ -129,7 +129,15 @@ function EstimateRow({
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 64, paddingBottom: 48 },
+  container: {
+    padding: 20,
+    paddingTop: 64,
+    paddingBottom: 48,
+    // Keep a phone-width column on wide screens such as desktop browsers.
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   title: { fontSize: 30, fontWeight: '700' },
   subtitle: { fontSize: 15, color: '#555', marginTop: 4, marginBottom: 24 },
   toggleRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },

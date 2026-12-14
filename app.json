@@ -21,7 +21,13 @@
       "package": "com.bonesy780.rideshare"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Rideshare",
+      "description": "Compare Uber, Lyft and taxi fares in Edmonton."
+    },
+    "experiments": {
+      "baseUrl": "/Rideshare-App"
     }
   }
 }

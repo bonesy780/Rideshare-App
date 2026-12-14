@@ -48,9 +48,11 @@ export function parseSearchResults(results: NominatimResult[]): Place[] {
 export async function searchPlaces(query: string): Promise<Place[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const response = await fetch(buildSearchUrl(trimmed), {
-    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-  });
+  // Browsers identify the site themselves and can block a custom User-Agent
+  // header on cross-site requests, so only the phone apps send one.
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (typeof document === 'undefined') headers['User-Agent'] = USER_AGENT;
+  const response = await fetch(buildSearchUrl(trimmed), { headers });
   if (!response.ok) {
     throw new Error(`Address search failed (${response.status})`);
   }
