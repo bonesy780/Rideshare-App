@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { bookingLink, lyftLink, taxiLink, uberLink } from '../booking/links';
 import { EDMONTON_SERVICES } from '../fares/rates';
-import { buildSearchUrl, parsePhotonResults, parseSearchResults, searchVariants } from './geocode';
+import { airportsFirst, buildSearchUrl, parsePhotonResults, parseSearchResults, searchVariants } from './geocode';
 import { buildRouteUrl, isAirport, parseRoute } from './route';
 import { Place } from './types';
 
@@ -164,4 +164,12 @@ test('a house number joins its street in the address', () => {
   ]);
   assert.equal(place.name, '4341 North 70th Street');
   assert.equal(place.address, '4341 North 70th Street, Scottsdale, Maricopa County, Arizona');
+});
+
+test('airport searches list the airport before roads named after it', () => {
+  const road = { lat: '32.8', lon: '-97.2', display_name: 'Airport Freeway, Fort Worth', category: 'highway', type: 'trunk' };
+  const dfw = { lat: '32.8998', lon: '-97.0403', display_name: 'Dallas Fort Worth International Airport, Texas', category: 'aeroway', type: 'aerodrome' };
+  assert.deepEqual(airportsFirst('dallas fort worth airport', [road, dfw]), [dfw, road]);
+  assert.deepEqual(airportsFirst('airport freeway', [road, dfw]).length, 2);
+  assert.deepEqual(airportsFirst('main street', [road, dfw]), [road, dfw]);
 });

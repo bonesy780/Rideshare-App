@@ -17,9 +17,12 @@ export function uberLink(from: Place, to: Place): string {
     'pickup[latitude]': from.latitude,
     'pickup[longitude]': from.longitude,
     'pickup[nickname]': from.name,
+    'pickup[formatted_address]': from.address,
     'dropoff[latitude]': to.latitude,
     'dropoff[longitude]': to.longitude,
+    // Uber's app only shows the drop-off when it has a nickname or address.
     'dropoff[nickname]': to.name,
+    'dropoff[formatted_address]': to.address,
   })}`;
 }
 

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { searchPlaces } from '../places/geocode';
+import { searchPlaces, suggestPlaces } from '../places/geocode';
 import { LocationError, myLocation } from '../places/myLocation';
 import { Place } from '../places/types';
 import { colors } from '../theme';
@@ -23,6 +23,30 @@ export function PlaceField({ label, placeholder, place, onChange, near, offerMyL
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  // Set when the list shows full search results rather than type-ahead suggestions.
+  const searchedFor = useRef<string | null>(null);
+
+  // Suggest places as the rider types, after a short pause.
+  useEffect(() => {
+    const query = text.trim();
+    if (query.length < 3 || searchedFor.current === query) {
+      if (query.length < 3) setResults([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      suggestPlaces(query, near, controller.signal)
+        .then((found) => {
+          setResults(found);
+          setMessage(null);
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [text, near]);
 
   async function useMyLocation() {
     setLocating(true);
@@ -47,6 +71,7 @@ export function PlaceField({ label, placeholder, place, onChange, near, offerMyL
     setMessage(null);
     try {
       const found = await searchPlaces(text, near);
+      searchedFor.current = text.trim();
       setResults(found);
       if (found.length === 0) setMessage('No matches. Try a street address with the city.');
     } catch {
@@ -101,6 +126,35 @@ export function PlaceField({ label, placeholder, place, onChange, near, offerMyL
           )}
         </Pressable>
       </View>
+      {results.length > 0 && (
+        <View style={styles.dropdown}>
+          {results.map((result, i) => (
+            <Pressable
+              key={`${result.latitude},${result.longitude}`}
+              style={({ pressed }) => [
+                styles.result,
+                i === results.length - 1 && styles.resultLast,
+                pressed && styles.resultPressed,
+              ]}
+              onPress={() => {
+                onChange(result);
+                setResults([]);
+                setText('');
+              }}
+            >
+              <Text style={styles.resultPin}>⌖</Text>
+              <View style={styles.resultText}>
+                <Text style={styles.placeName} numberOfLines={1}>
+                  {result.name}
+                </Text>
+                <Text style={styles.placeAddress} numberOfLines={1}>
+                  {result.address}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {offerMyLocation && (
         <Pressable
           style={styles.myLocation}
@@ -117,22 +171,6 @@ export function PlaceField({ label, placeholder, place, onChange, near, offerMyL
         </Pressable>
       )}
       {message && <Text style={styles.message}>{message}</Text>}
-      {results.map((result) => (
-        <Pressable
-          key={`${result.latitude},${result.longitude}`}
-          style={styles.result}
-          onPress={() => {
-            onChange(result);
-            setResults([]);
-            setText('');
-          }}
-        >
-          <Text style={styles.placeName}>{result.name}</Text>
-          <Text style={styles.placeAddress} numberOfLines={1}>
-            {result.address}
-          </Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -186,12 +224,27 @@ const styles = StyleSheet.create({
   },
   searchButtonText: { color: '#fff', fontWeight: '800' },
   message: { color: colors.danger, marginTop: 6 },
+  dropdown: {
+    marginTop: 6,
+    backgroundColor: colors.field,
+    borderWidth: 1.5,
+    borderColor: colors.cyan,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
   result: {
-    paddingVertical: 10,
-    paddingHorizontal: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.fieldBorder,
   },
+  resultLast: { borderBottomWidth: 0 },
+  resultPressed: { backgroundColor: 'rgba(56, 225, 255, 0.12)' },
+  resultPin: { color: colors.cyan, fontSize: 18, fontWeight: '900' },
+  resultText: { flex: 1, minWidth: 0 },
   chosen: {
     flexDirection: 'row',
     alignItems: 'center',

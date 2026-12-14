@@ -14,7 +14,7 @@ import { colors } from '../theme';
 import { Car } from './Car';
 import { useReduceMotion } from './motion';
 
-const HERO_HEIGHT = 330;
+const HERO_HEIGHT = 300;
 const ROAD_HEIGHT = 92;
 const ROAD_TOP = HERO_HEIGHT - ROAD_HEIGHT;
 const DASH_PERIOD = 56;
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   hero: { height: HERO_HEIGHT, overflow: 'hidden', marginBottom: 18 },
   titleBlock: {
     paddingHorizontal: 20,
-    paddingTop: 36,
+    paddingTop: 24,
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
