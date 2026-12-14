@@ -1,8 +1,12 @@
 # Rideshare
 
-A phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. Starting with Edmonton.
+A website and phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. Starting with Edmonton.
 
-## Run it
+## Website
+
+The website is built from this same code and published to GitHub Pages at https://bonesy780.github.io/Rideshare-App/ each time `main` changes (see `.github/workflows/deploy-web.yml`). To build it yourself: `npm run build:web`, which writes the site to `dist/`.
+
+## Run it on your phone
 
 1. Install [Node.js](https://nodejs.org) (version 20 or newer).
 2. Install the **Expo Go** app on your phone (App Store or Google Play).
