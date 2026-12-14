@@ -1,4 +1,4 @@
-// How busy Edmonton's roads and ride apps usually are at a given time. Used to
+// How busy a city's roads and ride apps usually are at a given time. Used to
 // stretch driving times for traffic and to widen the price range when Uber
 // and Lyft are likely to surge. These are rules of thumb, not live data, so
 // adjust them as fare reports come in.
@@ -7,9 +7,9 @@ export type DemandLevel = 'quiet' | 'normal' | 'busy';
 
 const EDMONTON_TIME_ZONE = 'America/Edmonton';
 
-function localDayAndHour(when: Date): { day: number; hour: number } {
+function localDayAndHour(when: Date, timeZone: string): { day: number; hour: number } {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: EDMONTON_TIME_ZONE,
+    timeZone,
     weekday: 'short',
     hour: 'numeric',
     hourCycle: 'h23',
@@ -20,8 +20,9 @@ function localDayAndHour(when: Date): { day: number; hour: number } {
   return { day, hour };
 }
 
-export function demandLevel(when: Date): DemandLevel {
-  const { day, hour } = localDayAndHour(when);
+/** How busy it is at `when`, by the local clock of the market's time zone. */
+export function demandLevel(when: Date, timeZone: string = EDMONTON_TIME_ZONE): DemandLevel {
+  const { day, hour } = localDayAndHour(when, timeZone);
   const weekday = day >= 1 && day <= 5;
   // Bar close: Friday and Saturday nights, running past midnight.
   const lateWeekend =
