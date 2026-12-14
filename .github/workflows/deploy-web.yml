@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npx tsx scripts/probe-search.ts
+        continue-on-error: true
       - run: npm run build:web
         env:
           # Optional overrides for where real-price reports are saved; the
