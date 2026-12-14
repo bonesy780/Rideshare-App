@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BookingLink, bookingLink } from '../booking/links';
 import { Car } from '../art/Car';
@@ -17,6 +17,8 @@ import { buildReport } from '../reports/report';
 import { colors, onProviderColors, providerColors } from '../theme';
 
 const money = (amount: number) => `$${amount.toFixed(2)}`;
+// Clear the trip when the app comes back after this long in the background.
+const CLEAR_AFTER_MS = 10 * 60 * 1000;
 
 export function CompareScreen() {
   const [from, setFrom] = useState<Place | null>(null);
@@ -29,6 +31,38 @@ export function CompareScreen() {
   const [error, setError] = useState<string | null>(null);
   // The fare the rider last opened in Uber or Lyft, to ask what it really cost.
   const [reportingId, setReportingId] = useState<string | null>(null);
+
+  // Each visit starts fresh. Nothing about a search is saved, and if the page
+  // is reopened from the browser's back/forward cache or the app comes back
+  // after a while away, the last trip is cleared so the next person to pick
+  // up the phone doesn't see it.
+  const [visit, setVisit] = useState(0);
+  const hiddenAt = useRef<number | null>(null);
+  useEffect(() => {
+    const startOver = () => {
+      setFrom(null);
+      setTo(null);
+      setBigCar(false);
+      setVisit((n) => n + 1);
+    };
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        hiddenAt.current = Date.now();
+      } else if (hiddenAt.current && Date.now() - hiddenAt.current > CLEAR_AFTER_MS) {
+        startOver();
+      }
+    });
+    const onPageShow = (event: { persisted?: boolean }) => event.persisted && startOver();
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('pageshow', onPageShow);
+    }
+    return () => {
+      appState.remove();
+      if (typeof window !== 'undefined' && window.removeEventListener) {
+        window.removeEventListener('pageshow', onPageShow);
+      }
+    };
+  }, []);
 
   // Look up the route whenever both ends are chosen.
   useEffect(() => {
@@ -64,12 +98,15 @@ export function CompareScreen() {
           <SectionTitle>Where to?</SectionTitle>
           <View style={styles.glassCard}>
             <PlaceField
+              key={`from-${visit}`}
               label="Pickup"
               placeholder="Pickup address or place"
               place={from}
               onChange={setFrom}
+              offerMyLocation
             />
             <PlaceField
+              key={`to-${visit}`}
               label="Drop-off"
               placeholder="Drop-off address or place"
               place={to}

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { bookingLink, lyftLink, taxiLink, uberLink } from '../booking/links';
 import { EDMONTON_SERVICES } from '../fares/rates';
-import { buildSearchUrl, parseSearchResults } from './geocode';
+import { buildSearchUrl, parsePhotonResults, parseSearchResults, searchVariants } from './geocode';
 import { buildRouteUrl, isAirport, parseRoute } from './route';
 import { Place } from './types';
 
@@ -121,4 +121,47 @@ test('airport is recognised near the terminal only', () => {
   assert.ok(isAirport(nearby));
   assert.ok(!isAirport(downtown));
   assert.ok(!isAirport(kingsway));
+});
+
+test('numbered streets are retried as ordinals, then without the house number', () => {
+  assert.deepEqual(searchVariants('4341 north 70 street scottsdale'), [
+    '4341 north 70 street scottsdale',
+    '4341 north 70th street scottsdale',
+    'north 70th street scottsdale',
+  ]);
+  assert.deepEqual(searchVariants('  10220  104 Ave NW Edmonton'), [
+    '10220 104 Ave NW Edmonton',
+    '10220 104th Ave NW Edmonton',
+    '104th Ave NW Edmonton',
+  ]);
+  assert.deepEqual(searchVariants('1 W 11 St'), ['1 W 11 St', '1 W 11th St', 'W 11th St']);
+  assert.deepEqual(searchVariants('YVR'), ['YVR']);
+  assert.deepEqual(searchVariants('22 Main St'), ['22 Main St']);
+});
+
+test('Photon results become places in the US, Canada and Mexico only', () => {
+  const places = parsePhotonResults([
+    {
+      geometry: { coordinates: [-111.9297, 33.4983] },
+      properties: { housenumber: '4341', street: 'North 70th Street', city: 'Scottsdale', state: 'Arizona', countrycode: 'US' },
+    },
+    { geometry: { coordinates: [2.35, 48.85] }, properties: { name: 'Paris', countrycode: 'FR' } },
+  ]);
+  assert.equal(places.length, 1);
+  assert.equal(places[0].name, '4341 North 70th Street');
+  assert.equal(places[0].address, 'Scottsdale, Arizona');
+  assert.equal(places[0].countryCode, 'us');
+  assert.equal(places[0].latitude, 33.4983);
+});
+
+test('a house number joins its street in the address', () => {
+  const [place] = parseSearchResults([
+    {
+      lat: '33.4983',
+      lon: '-111.9297',
+      display_name: '4341, North 70th Street, Scottsdale, Maricopa County, Arizona, United States',
+    },
+  ]);
+  assert.equal(place.name, '4341 North 70th Street');
+  assert.equal(place.address, '4341 North 70th Street, Scottsdale, Maricopa County, Arizona');
 });

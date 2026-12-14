@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { searchPlaces } from '../places/geocode';
+import { LocationError, myLocation } from '../places/myLocation';
 import { Place } from '../places/types';
 import { colors } from '../theme';
 
@@ -12,13 +13,33 @@ type Props = {
   onChange: (place: Place | null) => void;
   /** Rank results near this place first, e.g. the pickup when choosing a drop-off. */
   near?: Place | null;
+  /** Offer a "Use my location" button (for the pickup). */
+  offerMyLocation?: boolean;
 };
 
-export function PlaceField({ label, placeholder, place, onChange, near }: Props) {
+export function PlaceField({ label, placeholder, place, onChange, near, offerMyLocation }: Props) {
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  async function useMyLocation() {
+    setLocating(true);
+    setMessage(null);
+    try {
+      onChange(await myLocation());
+      setResults([]);
+    } catch (error) {
+      setMessage(
+        error instanceof LocationError
+          ? error.message
+          : "Couldn't find your location. Try again, or type an address.",
+      );
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function search() {
     if (!text.trim()) return;
@@ -67,6 +88,10 @@ export function PlaceField({ label, placeholder, place, onChange, near }: Props)
           returnKeyType="search"
           onSubmitEditing={search}
           autoCorrect={false}
+          // Keep past searches out of the browser's and keyboard's suggestions.
+          autoComplete="off"
+          textContentType="none"
+          importantForAutofill="no"
         />
         <Pressable style={styles.searchButton} onPress={search} disabled={searching}>
           {searching ? (
@@ -76,6 +101,21 @@ export function PlaceField({ label, placeholder, place, onChange, near }: Props)
           )}
         </Pressable>
       </View>
+      {offerMyLocation && (
+        <Pressable
+          style={styles.myLocation}
+          onPress={useMyLocation}
+          disabled={locating}
+          accessibilityRole="button"
+        >
+          {locating ? (
+            <ActivityIndicator color={colors.cyan} size="small" />
+          ) : (
+            <Text style={styles.myLocationDot}>◎</Text>
+          )}
+          <Text style={styles.myLocationText}>{locating ? 'Finding you…' : 'Use my location'}</Text>
+        </Pressable>
+      )}
       {message && <Text style={styles.message}>{message}</Text>}
       {results.map((result) => (
         <Pressable
@@ -108,6 +148,21 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   row: { flexDirection: 'row', gap: 8 },
+  myLocation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.cyan,
+    backgroundColor: 'rgba(56, 225, 255, 0.1)',
+  },
+  myLocationDot: { color: colors.cyan, fontSize: 16, fontWeight: '900' },
+  myLocationText: { color: colors.cyan, fontSize: 14, fontWeight: '800' },
   input: {
     flex: 1,
     // Lets the box shrink on narrow screens instead of pushing the button out.

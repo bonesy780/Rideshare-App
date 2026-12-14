@@ -132,3 +132,25 @@ test('thinner evidence means wider ranges', () => {
   const fallback = spread(47.0, -109.5, 'us'); // rural Montana
   assert.ok(calibrated < estimated && estimated < fallback);
 });
+
+test('Canadian airport trips match the real prices riders pay', () => {
+  // A rider paid CA$45 from YVR to the Westin Bayshore (about 15 km, 30 min
+  // with traffic). The estimate's range must cover it.
+  const yvr = place(49.1947, -123.1792, 'ca');
+  const bayshore = place(49.2905, -123.1336, 'ca');
+  const quote = quoteTrip(yvr, bayshore, { distanceKm: 15, durationMin: 30 });
+  assert.equal(quote.airport?.code, 'YVR');
+  const uberx = quote.estimates.find((e) => e.service.id === 'uberx')!;
+  assert.ok(uberx.low <= 45 && 45 <= uberx.high, `${uberx.low}-${uberx.high}`);
+  assert.ok(uberx.fare > 38, `fare ${uberx.fare}`);
+
+  // Uber's published average UberX price, YVR to Vancouver: CA$39 for 12 km, 27 min.
+  const average = quoteTrip(yvr, place(49.2827, -123.1207, 'ca'), { distanceKm: 12, durationMin: 27 });
+  const fitted = average.estimates.find((e) => e.service.id === 'uberx')!.fare;
+  assert.ok(Math.abs(fitted - 39) < 1, `fitted ${fitted}`);
+
+  // Every Canadian airport carries a premium above the US one.
+  for (const market of MARKETS.filter((m) => m.country === 'CA')) {
+    for (const airport of market.airports) assert.ok((airport.premium ?? 0) > 1.15, airport.code);
+  }
+});
