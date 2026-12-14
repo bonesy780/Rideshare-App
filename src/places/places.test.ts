@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bookingLink, lyftLink, uberLink } from '../booking/links';
+import { bookingLink, lyftLink, taxiLink, uberLink } from '../booking/links';
 import { EDMONTON_SERVICES } from '../fares/rates';
 import { buildSearchUrl, parseSearchResults } from './geocode';
 import { buildRouteUrl, parseRoute } from './route';
@@ -82,9 +82,17 @@ test('Lyft link fills in pickup and destination', () => {
   assert.equal(url.searchParams.get('destination[latitude]'), '53.5627');
 });
 
-test('every Uber and Lyft service has a booking link, taxis do not', () => {
+test('taxi link searches maps for Edmonton taxi companies', () => {
+  const url = new URL(taxiLink());
+  assert.equal(url.host, 'www.google.com');
+  assert.equal(url.searchParams.get('query'), 'taxi Edmonton');
+});
+
+test('every service has a booking link named after its app', () => {
+  const expected = { uber: 'Book on Uber', lyft: 'Book on Lyft', taxi: 'Find a taxi' };
   for (const service of EDMONTON_SERVICES) {
     const link = bookingLink(service, downtown, kingsway);
-    assert.equal(link === null, service.provider === 'taxi', service.id);
+    assert.ok(link.url.startsWith('https://'), service.id);
+    assert.equal(link.label, expected[service.provider], service.id);
   }
 });

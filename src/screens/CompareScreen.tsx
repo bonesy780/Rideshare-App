@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { bookingLink } from '../booking/links';
+import { BookingLink, bookingLink } from '../booking/links';
 import { PlaceField } from '../components/PlaceField';
 import { estimateAll, FareEstimate, Trip } from '../fares/estimate';
 import { getTrip } from '../places/route';
@@ -85,7 +85,7 @@ export function CompareScreen() {
             />
           ))}
           <Text style={styles.footnote}>
-            Prices are estimates before tips. Uber and Lyft charge more when busy (surge
+            Tap a fare to open that app with your trip filled in. Prices are estimates before tips. Uber and Lyft charge more when busy (surge
             pricing), so check the app before you book. Taxi prices use the City of Edmonton
             meter rates.
           </Text>
@@ -102,11 +102,21 @@ function EstimateRow({
 }: {
   estimate: FareEstimate;
   cheapest: boolean;
-  link: string | null;
+  link: BookingLink;
 }) {
   const { service } = estimate;
+  // The whole card is a button, so tapping anywhere on a fare opens the app.
   return (
-    <View style={[styles.card, cheapest && styles.cardCheapest]}>
+    <Pressable
+      style={({ pressed }) => [
+        styles.card,
+        cheapest && styles.cardCheapest,
+        pressed && styles.cardPressed,
+      ]}
+      onPress={() => Linking.openURL(link.url)}
+      accessibilityRole="link"
+      accessibilityLabel={`${link.label}, about ${money(estimate.fare)}`}
+    >
       <View style={styles.cardText}>
         <Text style={styles.serviceName}>
           {service.name}
@@ -117,14 +127,10 @@ function EstimateRow({
           Likely {money(estimate.low)} – {money(estimate.high)} · {service.seats} seats
         </Text>
       </View>
-      {link ? (
-        <Pressable style={styles.openButton} onPress={() => Linking.openURL(link)}>
-          <Text style={styles.openButtonText}>Open</Text>
-        </Pressable>
-      ) : (
-        <Text style={styles.noLink}>Hail or call</Text>
-      )}
-    </View>
+      <View style={styles.openButton}>
+        <Text style={styles.openButtonText}>{link.label}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -164,6 +170,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cardCheapest: { borderColor: '#1a7f37', borderWidth: 2 },
+  cardPressed: { opacity: 0.6 },
   cardText: { flex: 1 },
   serviceName: { fontSize: 15, fontWeight: '600' },
   fare: { fontSize: 24, fontWeight: '700', marginTop: 2 },
@@ -175,6 +182,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   openButtonText: { color: '#fff', fontWeight: '600' },
-  noLink: { fontSize: 13, color: '#666' },
   footnote: { fontSize: 12, color: '#777', marginTop: 12, lineHeight: 17 },
 });

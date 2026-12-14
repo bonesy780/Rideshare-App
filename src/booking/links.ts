@@ -33,14 +33,22 @@ export function lyftLink(from: Place, to: Place): string {
   })}`;
 }
 
-/** Link to book this service, or null when it has no app to open (e.g. taxis). */
-export function bookingLink(service: Service, from: Place, to: Place): string | null {
+// Taxis have no shared booking link, so search Google Maps for taxi companies,
+// which lists each one with a call button. The rider calls and gives the pickup.
+export function taxiLink(): string {
+  return `https://www.google.com/maps/search/?${query({ api: 1, query: 'taxi Edmonton' })}`;
+}
+
+export type BookingLink = { url: string; label: string };
+
+/** Where to go to get this ride, and what to call the button. */
+export function bookingLink(service: Service, from: Place, to: Place): BookingLink {
   switch (service.provider) {
     case 'uber':
-      return uberLink(from, to);
+      return { url: uberLink(from, to), label: 'Book on Uber' };
     case 'lyft':
-      return lyftLink(from, to);
-    default:
-      return null;
+      return { url: lyftLink(from, to), label: 'Book on Lyft' };
+    case 'taxi':
+      return { url: taxiLink(), label: 'Find a taxi' };
   }
 }
