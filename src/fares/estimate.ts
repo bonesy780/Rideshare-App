@@ -1,3 +1,4 @@
+import { DemandLevel, rideshareBand } from './demand';
 import {
   EDMONTON_SERVICES,
   MeteredTaxiRates,
@@ -25,9 +26,17 @@ export type FareEstimate = {
 // for time instead of distance. Low for a clear run, high for rush hour.
 const TAXI_WAITING_SHARE = { low: 0.1, typical: 0.2, high: 0.3 };
 
-// Uber and Lyft prices move with demand even without a surge, and our rates
-// for them are estimates, so give a wider band than for taxis.
-const RIDESHARE_BAND = { low: 0.9, high: 1.2 };
+// Edmonton International Airport charges Uber and Lyft trips a fee at pickup
+// and drop-off, which the apps pass on to the rider.
+// Source: https://ride.guru/cities/edmonton-alberta-canada
+export const AIRPORT_FEE = 3.25;
+
+export type EstimateOptions = {
+  /** How busy it is, which sets how far Uber and Lyft prices may climb. */
+  demand?: DemandLevel;
+  /** True when the trip starts or ends at the airport. */
+  airport?: boolean;
+};
 
 const roundToCents = (amount: number) => Math.round(amount * 100) / 100;
 
@@ -46,7 +55,11 @@ export function taxiFare(trip: Trip, rates: MeteredTaxiRates, waitingShare: numb
   return roundToCents(metered * (1 + rates.fuelSurcharge));
 }
 
-export function estimateFare(trip: Trip, service: Service): FareEstimate {
+export function estimateFare(
+  trip: Trip,
+  service: Service,
+  { demand = 'normal', airport = false }: EstimateOptions = {},
+): FareEstimate {
   const { rates } = service;
   if (rates.kind === 'metered-taxi') {
     return {
@@ -56,12 +69,13 @@ export function estimateFare(trip: Trip, service: Service): FareEstimate {
       high: taxiFare(trip, rates, TAXI_WAITING_SHARE.high),
     };
   }
-  const fare = rideshareFare(trip, rates);
+  const fare = roundToCents(rideshareFare(trip, rates) + (airport ? AIRPORT_FEE : 0));
+  const band = rideshareBand(demand);
   return {
     service,
     fare,
-    low: roundToCents(fare * RIDESHARE_BAND.low),
-    high: roundToCents(fare * RIDESHARE_BAND.high),
+    low: roundToCents(fare * band.low),
+    high: roundToCents(fare * band.high),
   };
 }
 
@@ -70,12 +84,13 @@ export function estimateAll(
   trip: Trip,
   services: Service[] = EDMONTON_SERVICES,
   minSeats = 1,
+  options: EstimateOptions = {},
 ): FareEstimate[] {
   if (!(trip.distanceKm >= 0) || !(trip.durationMin >= 0)) {
     throw new Error('Trip distance and duration must be zero or more');
   }
   return services
     .filter((service) => service.seats >= minSeats)
-    .map((service) => estimateFare(trip, service))
+    .map((service) => estimateFare(trip, service, options))
     .sort((a, b) => a.fare - b.fare);
 }

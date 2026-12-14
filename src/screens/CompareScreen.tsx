@@ -11,9 +11,12 @@ import {
 
 import { BookingLink, bookingLink } from '../booking/links';
 import { PlaceField } from '../components/PlaceField';
+import { ReportPrice } from '../components/ReportPrice';
+import { DemandLevel, demandLevel, trafficFactor } from '../fares/demand';
 import { estimateAll, FareEstimate, Trip } from '../fares/estimate';
-import { getTrip } from '../places/route';
+import { getTrip, isAirport } from '../places/route';
 import { Place } from '../places/types';
+import { buildReport } from '../reports/report';
 
 const money = (amount: number) => `$${amount.toFixed(2)}`;
 
@@ -22,17 +25,24 @@ export function CompareScreen() {
   const [to, setTo] = useState<Place | null>(null);
   const [bigCar, setBigCar] = useState(false);
   const [trip, setTrip] = useState<Trip | null>(null);
+  // How busy it is when the route was looked up, which sets traffic and surge ranges.
+  const [demand, setDemand] = useState<DemandLevel>('normal');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The fare the rider last opened in Uber or Lyft, to ask what it really cost.
+  const [reportingId, setReportingId] = useState<string | null>(null);
 
   // Look up the route whenever both ends are chosen.
   useEffect(() => {
     setTrip(null);
     setError(null);
+    setReportingId(null);
     if (!from || !to) return;
     let cancelled = false;
     setLoading(true);
-    getTrip(from, to)
+    const level = demandLevel(new Date());
+    setDemand(level);
+    getTrip(from, to, trafficFactor(level))
       .then((result) => !cancelled && setTrip(result))
       .catch(() => !cancelled && setError("Couldn't find a driving route. Try again in a moment."))
       .finally(() => !cancelled && setLoading(false));
@@ -41,7 +51,10 @@ export function CompareScreen() {
     };
   }, [from, to]);
 
-  const estimates = trip ? estimateAll(trip, undefined, bigCar ? 5 : 1) : [];
+  const airport = !!from && !!to && (isAirport(from) || isAirport(to));
+  const estimates = trip
+    ? estimateAll(trip, undefined, bigCar ? 5 : 1, { demand, airport })
+    : [];
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -75,19 +88,44 @@ export function CompareScreen() {
         <>
           <Text style={styles.tripSummary}>
             About {trip.distanceKm.toFixed(1)} km, {trip.durationMin} min
+            {airport ? ' · includes the $3.25 airport fee for Uber and Lyft' : ''}
           </Text>
-          {estimates.map((estimate, index) => (
-            <EstimateRow
-              key={estimate.service.id}
-              estimate={estimate}
-              cheapest={index === 0}
-              link={bookingLink(estimate.service, from, to)}
-            />
-          ))}
+          {demand === 'busy' && (
+            <Text style={styles.busy}>
+              Busy time: Uber and Lyft often raise prices now, so the high end of each range
+              is more likely.
+            </Text>
+          )}
+          {estimates.map((estimate, index) => {
+            const { service } = estimate;
+            const link = bookingLink(service, from, to);
+            return (
+              <View key={service.id}>
+                <EstimateRow
+                  estimate={estimate}
+                  cheapest={index === 0}
+                  link={link}
+                  onOpen={() => {
+                    Linking.openURL(link.url);
+                    // Taxi fares come from the City's meter rates, so there's nothing to check.
+                    if (service.provider !== 'taxi') setReportingId(service.id);
+                  }}
+                />
+                {reportingId === service.id && (
+                  <ReportPrice
+                    appName={service.provider === 'uber' ? 'Uber' : 'Lyft'}
+                    makeReport={(price) => buildReport(estimate, price, trip, from, to)}
+                    onClose={() => setReportingId(null)}
+                  />
+                )}
+              </View>
+            );
+          })}
           <Text style={styles.footnote}>
-            Tap a fare to open that app with your trip filled in. Prices are estimates before tips. Uber and Lyft charge more when busy (surge
-            pricing), so check the app before you book. Taxi prices use the City of Edmonton
-            meter rates.
+            Tap a fare to open that app with your trip filled in. Prices are estimates before
+            tips. Uber and Lyft charge more when busy (surge pricing), so check the app before
+            you book, and tell us what it showed to make these estimates better. Taxi prices use
+            the City of Edmonton meter rates.
           </Text>
         </>
       )}
@@ -99,10 +137,12 @@ function EstimateRow({
   estimate,
   cheapest,
   link,
+  onOpen,
 }: {
   estimate: FareEstimate;
   cheapest: boolean;
   link: BookingLink;
+  onOpen: () => void;
 }) {
   const { service } = estimate;
   // The whole card is a button, so tapping anywhere on a fare opens the app.
@@ -113,7 +153,7 @@ function EstimateRow({
         cheapest && styles.cardCheapest,
         pressed && styles.cardPressed,
       ]}
-      onPress={() => Linking.openURL(link.url)}
+      onPress={onOpen}
       accessibilityRole="link"
       accessibilityLabel={`${link.label}, about ${money(estimate.fare)}`}
     >
@@ -160,6 +200,14 @@ const styles = StyleSheet.create({
   spinner: { marginTop: 24 },
   error: { color: '#a33', marginTop: 12 },
   tripSummary: { fontSize: 14, color: '#555', marginBottom: 12 },
+  busy: {
+    fontSize: 13,
+    color: '#8a5a00',
+    backgroundColor: '#fff6e0',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

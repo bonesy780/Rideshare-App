@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { bookingLink, lyftLink, taxiLink, uberLink } from '../booking/links';
 import { EDMONTON_SERVICES } from '../fares/rates';
 import { buildSearchUrl, parseSearchResults } from './geocode';
-import { buildRouteUrl, parseRoute } from './route';
+import { buildRouteUrl, isAirport, parseRoute } from './route';
 import { Place } from './types';
 
 const downtown: Place = {
@@ -57,9 +57,11 @@ test('route URL puts longitude before latitude', () => {
 });
 
 test('route converts metres and seconds, adding time for city traffic', () => {
-  const trip = parseRoute({ code: 'Ok', routes: [{ distance: 4237, duration: 480 }] });
+  const trip = parseRoute({ code: 'Ok', routes: [{ distance: 4237, duration: 480 }] }, 1.25);
   assert.equal(trip.distanceKm, 4.24);
   assert.equal(trip.durationMin, 10);
+  const offPeak = parseRoute({ code: 'Ok', routes: [{ distance: 4237, duration: 480 }] });
+  assert.equal(offPeak.durationMin, 9);
 });
 
 test('route with no result is an error', () => {
@@ -95,4 +97,13 @@ test('every service has a booking link named after its app', () => {
     assert.ok(link.url.startsWith('https://'), service.id);
     assert.equal(link.label, expected[service.provider], service.id);
   }
+});
+
+test('airport is recognised near the terminal only', () => {
+  const terminal = { ...downtown, latitude: 53.3097, longitude: -113.58 };
+  const nearby = { ...downtown, latitude: 53.31, longitude: -113.6 };
+  assert.ok(isAirport(terminal));
+  assert.ok(isAirport(nearby));
+  assert.ok(!isAirport(downtown));
+  assert.ok(!isAirport(kingsway));
 });
