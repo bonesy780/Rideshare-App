@@ -62,9 +62,16 @@ export function buildReport(
   };
 }
 
+// The project's Supabase database for shared price reports. The anon key is
+// public by design: the table's row-level security only lets it add reports,
+// never read, change or delete them. Env vars override these for testing.
+export const SUPABASE_URL = 'https://vjsfzxkkhtvxeguttlny.supabase.co';
+export const SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqc2Z6eGtraHR2eGVndXR0bG55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDU3MTIsImV4cCI6MjExMjc4MTcxMn0.HslhKFtWKidaf-QEJAVxrBBr-8hCGqD6SrsMJaJCYyg';
+
 export function supabaseConfig(): SupabaseConfig | null {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL || SUPABASE_URL;
+  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || SUPABASE_ANON_KEY;
   return url && anonKey ? { url: url.replace(/\/$/, ''), anonKey } : null;
 }
 

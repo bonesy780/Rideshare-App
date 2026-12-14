@@ -31,10 +31,25 @@ jobs:
       - run: npm test
       - run: npm run build:web
         env:
-          # Where riders' real-price reports are saved. Set these under
-          # Settings > Secrets and variables > Actions > Variables.
+          # Optional overrides for where real-price reports are saved; the
+          # defaults live in src/reports/report.ts.
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      # Confirms the fare_reports table exists so shared prices can be saved.
+      # Read-only; it never fails the build.
+      - name: Check price-sharing database
+        continue-on-error: true
+        run: |
+          code=$(curl -s -o /tmp/sb.json -w '%{http_code}' \
+            "https://vjsfzxkkhtvxeguttlny.supabase.co/rest/v1/fare_reports?select=id&limit=0" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          if [ "$code" = "200" ]; then
+            echo "::notice title=Price sharing::fare_reports table found (HTTP 200)"
+          else
+            echo "::warning title=Price sharing::fare_reports check returned HTTP $code: $(head -c 300 /tmp/sb.json)"
+          fi
+        env:
+          KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqc2Z6eGtraHR2eGVndXR0bG55Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMDU3MTIsImV4cCI6MjExMjc4MTcxMn0.HslhKFtWKidaf-QEJAVxrBBr-8hCGqD6SrsMJaJCYyg
       # GitHub Pages serves 404.html for unknown paths; reuse the app page.
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

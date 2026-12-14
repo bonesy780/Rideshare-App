@@ -41,7 +41,7 @@ Address search uses OpenStreetMap's free [Nominatim](https://operations.osmfound
 
 - **Time of day** (`src/fares/demand.ts`): rush hours and Friday/Saturday late nights count as busy, which means slower trips and a wider price range for Uber and Lyft surges. Small hours count as quiet.
 - **Airport:** Uber and Lyft trips starting or ending at an airport cost about 19% more than the same trip in town (from Uber's published prices), plus that airport's rideshare fee.
-- **Real prices from riders:** after someone taps a fare, the app asks what Uber or Lyft actually showed. Reports go to a Supabase table (`supabase/fare_reports.sql`) and are used to refit `markets.ts` and `rates.ts`. To switch this on, set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (locally in `.env`, and as repository variables for the website build).
+- **Real prices from riders:** after someone taps a fare, the app asks what Uber or Lyft actually showed. Reports go to a Supabase table (`supabase/fare_reports.sql`) and are used to refit `markets.ts` and `rates.ts`. Sharing is on: the website and app send reports to the project's Supabase database (URL and public key in `src/reports/report.ts`; `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` override them for testing). Read the reports in the Supabase dashboard under Table Editor → fare_reports.
 
 Uber's API terms forbid using it for price comparison, and Lyft's public API has been retired, so live prices can't be pulled legitimately. Estimates plus real reports are the accurate, allowed route.
 
