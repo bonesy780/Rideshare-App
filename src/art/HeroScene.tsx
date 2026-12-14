@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   LayoutChangeEvent,
@@ -9,10 +8,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { colors } from '../theme';
 import { Car } from './Car';
+import { useReduceMotion } from './motion';
 
 const HERO_HEIGHT = 330;
 const ROAD_HEIGHT = 92;
@@ -20,34 +20,6 @@ const ROAD_TOP = HERO_HEIGHT - ROAD_HEIGHT;
 const DASH_PERIOD = 56;
 const native = Platform.OS !== 'web';
 
-// Skyline blocks: x position (0-1 of width), width, height, window colour.
-const TOWERS = [
-  [0.0, 44, 44, colors.windowLight],
-  [0.07, 30, 74, colors.cyan],
-  [0.14, 52, 56, colors.windowLight],
-  [0.26, 26, 93, colors.lyft],
-  [0.33, 40, 65, colors.windowLight],
-  [0.43, 58, 50, colors.cyan],
-  [0.56, 30, 87, colors.windowLight],
-  [0.64, 46, 62, colors.lyft],
-  [0.75, 28, 102, colors.windowLight],
-  [0.82, 50, 59, colors.cyan],
-  [0.93, 40, 78, colors.windowLight],
-] as const;
-
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => !cancelled && setReduce(value))
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return reduce;
-}
 
 /** A value that runs 0 to 1 over `duration` forever, after `delay`. */
 function useLoop(duration: number, delay: number, enabled: boolean) {
@@ -106,7 +78,7 @@ function RacingCar({
   );
 }
 
-// The top of the page: a neon skyline over a busy road, with cars and a cab
+// The top of the page: the title over a busy road, with cars and a cab
 // racing past. Purely decorative; it holds still for reduced-motion users.
 export function HeroScene() {
   const [width, setWidth] = useState(0);
@@ -142,43 +114,11 @@ export function HeroScene() {
       {width > 0 && (
         <Svg width={width} height={HERO_HEIGHT} style={StyleSheet.absoluteFill}>
           <Defs>
-            <LinearGradient id="tower" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#25306a" />
-              <Stop offset="1" stopColor="#0d1230" />
-            </LinearGradient>
             <LinearGradient id="road" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#2a2f4d" />
-              <Stop offset="1" stopColor={colors.road} />
+              <Stop offset="0" stopColor="#2a2f4d" stopOpacity="0.78" />
+              <Stop offset="1" stopColor={colors.road} stopOpacity="0.9" />
             </LinearGradient>
           </Defs>
-          {TOWERS.map(([x, baseWidth, h, glow], i) => {
-            // Widen buildings on big screens so the skyline stays full.
-            const w = baseWidth * Math.max(1, width / 420);
-            const left = x * width;
-            const top = ROAD_TOP - h;
-            return (
-              <G key={i}>
-                <Rect x={left} y={top} width={w} height={h} fill="url(#tower)" />
-                <Rect x={left} y={top} width={w} height={2} fill={glow} opacity={0.8} />
-                {Array.from({ length: Math.floor((h - 16) / 18) }, (_, row) =>
-                  [0, 1].map((col) =>
-                    (i + row + col) % 3 === 0 ? (
-                      <Rect
-                        key={`${row}-${col}`}
-                        x={left + 6 + col * (w - 18)}
-                        y={top + 10 + row * 18}
-                        width={6}
-                        height={8}
-                        rx={1}
-                        fill={glow}
-                        opacity={0.85}
-                      />
-                    ) : null,
-                  ),
-                )}
-              </G>
-            );
-          })}
           <Rect x={0} y={ROAD_TOP} width={width} height={ROAD_HEIGHT} fill="url(#road)" />
           <Rect x={0} y={ROAD_TOP} width={width} height={3} fill={colors.cyan} opacity={0.7} />
           <Rect
@@ -233,7 +173,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.taxi,
     transform: [{ skewX: '-20deg' }],
   },
-  kicker: { color: colors.taxi, fontWeight: '800', letterSpacing: 2, fontSize: 11 },
+  kicker: {
+    color: colors.taxi,
+    fontWeight: '800',
+    letterSpacing: 2,
+    fontSize: 11,
+    textShadowColor: 'rgba(0, 0, 0, 0.8)',
+    textShadowRadius: 6,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   title: {
     color: colors.text,
     fontSize: 46,
@@ -245,7 +193,15 @@ const styles = StyleSheet.create({
     textShadowRadius: 18,
     textShadowOffset: { width: 0, height: 0 },
   },
-  subtitle: { color: colors.text, fontSize: 17, marginTop: 2, fontWeight: '700' },
+  subtitle: {
+    color: colors.text,
+    fontSize: 17,
+    marginTop: 2,
+    fontWeight: '700',
+    textShadowColor: 'rgba(0, 0, 0, 0.85)',
+    textShadowRadius: 8,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   sloganPunch: { color: colors.cyan },
   lane: {
     position: 'absolute',
