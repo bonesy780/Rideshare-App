@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FareReport, parsePrice, submitReport, SubmitResult } from '../reports/report';
+import { colors } from '../theme';
 
 type Props = {
   appName: string;
@@ -57,12 +58,17 @@ export function ReportPrice({ appName, makeReport, onClose }: Props) {
           value={text}
           onChangeText={setText}
           placeholder="0.00"
+          placeholderTextColor={colors.faint}
           keyboardType="decimal-pad"
           returnKeyType="send"
           onSubmitEditing={send}
         />
         <Pressable style={styles.sendButton} onPress={send} disabled={sending}>
-          {sending ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendText}>Send</Text>}
+          {sending ? (
+            <ActivityIndicator color={colors.ink} />
+          ) : (
+            <Text style={styles.sendText}>Send</Text>
+          )}
         </Pressable>
         <Pressable onPress={onClose} hitSlop={8}>
           <Text style={styles.skip}>Skip</Text>
@@ -75,35 +81,39 @@ export function ReportPrice({ appName, makeReport, onClose }: Props) {
 
 const styles = StyleSheet.create({
   box: {
-    marginTop: -4,
-    marginBottom: 10,
+    marginTop: -6,
+    marginBottom: 14,
     padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#f4f4f4',
+    borderRadius: 14,
+    backgroundColor: 'rgba(56, 225, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 225, 255, 0.4)',
   },
-  question: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  question: { fontSize: 14, fontWeight: '800', marginBottom: 8, color: colors.text },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dollar: { fontSize: 16, fontWeight: '600' },
+  dollar: { fontSize: 16, fontWeight: '800', color: colors.text },
   input: {
     flex: 1,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
+    minWidth: 0,
+    backgroundColor: colors.field,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 16,
+    color: colors.text,
   },
   sendButton: {
-    backgroundColor: '#222',
-    borderRadius: 8,
+    backgroundColor: colors.cyan,
+    borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 9,
     minWidth: 64,
     alignItems: 'center',
   },
-  sendText: { color: '#fff', fontWeight: '600' },
-  skip: { color: '#0a66c2', fontWeight: '600' },
-  message: { color: '#a33', marginTop: 6 },
-  thanks: { fontSize: 14, color: '#1a7f37' },
+  sendText: { color: colors.ink, fontWeight: '800' },
+  skip: { color: colors.muted, fontWeight: '700' },
+  message: { color: colors.danger, marginTop: 6 },
+  thanks: { fontSize: 14, color: colors.cheapest, fontWeight: '700' },
 });

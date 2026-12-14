@@ -1,17 +1,11 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BookingLink, bookingLink } from '../booking/links';
-import { CarIcon } from '../components/CarIcon';
-import { HeroScene } from '../components/HeroScene';
+import { Car } from '../art/Car';
+import { CityBackdrop } from '../art/CityBackdrop';
+import { HeroScene } from '../art/HeroScene';
+import { LoadingRoad } from '../art/LoadingRoad';
 import { PlaceField } from '../components/PlaceField';
 import { ReportPrice } from '../components/ReportPrice';
 import { DemandLevel, demandLevel, trafficFactor } from '../fares/demand';
@@ -19,7 +13,7 @@ import { estimateAll, FareEstimate, Trip } from '../fares/estimate';
 import { getTrip, isAirport } from '../places/route';
 import { Place } from '../places/types';
 import { buildReport } from '../reports/report';
-import { colors, providerColors } from '../theme';
+import { colors, onProviderColors, providerColors } from '../theme';
 
 const money = (amount: number) => `$${amount.toFixed(2)}`;
 
@@ -58,95 +52,124 @@ export function CompareScreen() {
   const estimates = trip ? estimateAll(trip, undefined, bigCar ? 5 : 1, { demand, airport }) : [];
 
   return (
-    <ScrollView
-      style={styles.page}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <HeroScene />
-      <View style={styles.body}>
-        <View style={styles.tripCard}>
-          <PlaceField
-            label="From"
-            placeholder="Pickup address or place"
-            place={from}
-            onChange={setFrom}
-          />
-          <PlaceField
-            label="To"
-            placeholder="Drop-off address or place"
-            place={to}
-            onChange={setTo}
-          />
-        </View>
+    <View style={styles.page}>
+      <CityBackdrop />
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <HeroScene />
+        <View style={styles.column}>
+          <SectionTitle>Where to?</SectionTitle>
+          <View style={styles.glassCard}>
+            <PlaceField
+              label="Pickup"
+              placeholder="Pickup address or place"
+              place={from}
+              onChange={setFrom}
+            />
+            <PlaceField
+              label="Drop-off"
+              placeholder="Drop-off address or place"
+              place={to}
+              onChange={setTo}
+            />
+            <View style={styles.toggleRow}>
+              {[
+                { label: 'Any car', value: false },
+                { label: '5+ seats', value: true },
+              ].map((option) => (
+                <Pressable
+                  key={option.label}
+                  style={[styles.toggle, bigCar === option.value && styles.toggleOn]}
+                  onPress={() => setBigCar(option.value)}
+                >
+                  <Text style={[styles.toggleText, bigCar === option.value && styles.toggleTextOn]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
 
-        <View style={styles.toggleRow}>
-          {[
-            { label: 'Any car', value: false },
-            { label: '5+ seats', value: true },
-          ].map((option) => (
-            <Pressable
-              key={option.label}
-              style={[styles.toggle, bigCar === option.value && styles.toggleOn]}
-              onPress={() => setBigCar(option.value)}
-            >
-              <Text style={[styles.toggleText, bigCar === option.value && styles.toggleTextOn]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+          {loading && <LoadingRoad />}
+          {error && <Text style={styles.error}>{error}</Text>}
 
-        {loading && <ActivityIndicator style={styles.spinner} />}
-        {error && <Text style={styles.error}>{error}</Text>}
-
-        {trip && from && to && (
-          <>
-            <Text style={styles.tripSummary}>
-              About {trip.distanceKm.toFixed(1)} km, {trip.durationMin} min
-              {airport ? ' · includes the $3.25 airport fee for Uber and Lyft' : ''}
-            </Text>
-            {demand === 'busy' && (
-              <Text style={styles.busy}>
-                Busy time: Uber and Lyft often raise prices now, so the high end of each range is
-                more likely.
-              </Text>
-            )}
-            {estimates.map((estimate, index) => {
-              const { service } = estimate;
-              const link = bookingLink(service, from, to);
-              return (
-                <View key={service.id}>
-                  <EstimateRow
-                    estimate={estimate}
-                    cheapest={index === 0}
-                    link={link}
-                    onOpen={() => {
-                      Linking.openURL(link.url);
-                      // Taxi fares come from the City's meter rates, so there's nothing to check.
-                      if (service.provider !== 'taxi') setReportingId(service.id);
-                    }}
-                  />
-                  {reportingId === service.id && (
-                    <ReportPrice
-                      appName={service.provider === 'uber' ? 'Uber' : 'Lyft'}
-                      makeReport={(price) => buildReport(estimate, price, trip, from, to)}
-                      onClose={() => setReportingId(null)}
+          {trip && from && to && (
+            <>
+              <SectionTitle>Pick your ride</SectionTitle>
+              <View style={styles.chips}>
+                <Chip>{trip.distanceKm.toFixed(1)} km</Chip>
+                <Chip>{trip.durationMin} min</Chip>
+                {airport && <Chip>+$3.25 airport fee</Chip>}
+                {demand === 'busy' && <Chip tone="warn">Busy time: surge likely</Chip>}
+              </View>
+              {estimates.map((estimate, index) => {
+                const { service } = estimate;
+                const link = bookingLink(service, from, to);
+                return (
+                  <View key={service.id}>
+                    <EstimateRow
+                      estimate={estimate}
+                      cheapest={index === 0}
+                      link={link}
+                      onOpen={() => {
+                        Linking.openURL(link.url);
+                        // Taxi fares come from the City's meter rates, so there's nothing to check.
+                        if (service.provider !== 'taxi') setReportingId(service.id);
+                      }}
                     />
-                  )}
+                    {reportingId === service.id && (
+                      <ReportPrice
+                        appName={service.provider === 'uber' ? 'Uber' : 'Lyft'}
+                        makeReport={(price) => buildReport(estimate, price, trip, from, to)}
+                        onClose={() => setReportingId(null)}
+                      />
+                    )}
+                  </View>
+                );
+              })}
+              <Text style={styles.footnote}>
+                Tap a fare to open that app with your trip filled in. Prices are estimates before
+                tips. Uber and Lyft charge more when busy (surge pricing), so check the app before
+                you book, and tell us what it showed to make these estimates better. Taxi prices use
+                the City of Edmonton meter rates.
+              </Text>
+            </>
+          )}
+
+          {!trip && !loading && (
+            <View style={styles.howItWorks}>
+              {[
+                ['1', 'Search your pickup and drop-off'],
+                ['2', 'See Uber, Lyft and cabs side by side'],
+                ['3', 'Tap the cheapest and ride'],
+              ].map(([n, text]) => (
+                <View key={n} style={styles.step}>
+                  <Text style={styles.stepNumber}>{n}</Text>
+                  <Text style={styles.stepText}>{text}</Text>
                 </View>
-              );
-            })}
-            <Text style={styles.footnote}>
-              Tap a fare to open that app with your trip filled in. Prices are estimates before
-              tips. Uber and Lyft charge more when busy (surge pricing), so check the app before you
-              book, and tell us what it showed to make these estimates better. Taxi prices use the
-              City of Edmonton meter rates.
-            </Text>
-          </>
-        )}
-      </View>
-    </ScrollView>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <View style={styles.sectionStripe} />
+      <View style={[styles.sectionStripe, styles.sectionStripePink]} />
+      <Text style={styles.sectionText}>{children.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+function Chip({ children, tone }: { children: React.ReactNode; tone?: 'warn' }) {
+  return (
+    <View style={[styles.chip, tone === 'warn' && styles.chipWarn]}>
+      <Text style={[styles.chipText, tone === 'warn' && styles.chipTextWarn]}>{children}</Text>
+    </View>
   );
 }
 
@@ -168,120 +191,169 @@ function EstimateRow({
     <Pressable
       style={({ pressed }) => [
         styles.card,
-        cheapest && styles.cardCheapest,
+        {
+          borderColor: cheapest ? colors.cheapest : accent,
+          shadowColor: cheapest ? colors.cheapest : accent,
+        },
         pressed && styles.cardPressed,
       ]}
       onPress={onOpen}
       accessibilityRole="link"
       accessibilityLabel={`${link.label}, about ${money(estimate.fare)}`}
     >
-      <View style={[styles.stripe, { backgroundColor: accent }]} />
-      <View style={styles.cardText}>
-        <View style={styles.nameRow}>
-          <CarIcon
-            color={service.provider === 'uber' ? colors.ink : accent}
-            taxi={service.provider === 'taxi'}
-            size={34}
-          />
-          <Text style={styles.serviceName}>{service.name}</Text>
-          {cheapest && (
-            <View style={styles.cheapestBadge}>
-              <Text style={styles.cheapestText}>CHEAPEST</Text>
-            </View>
-          )}
+      {cheapest && (
+        <View style={styles.bestDeal}>
+          <Text style={styles.bestDealText}>BEST DEAL</Text>
         </View>
-        <Text style={styles.fare}>{money(estimate.fare)}</Text>
-        <Text style={styles.range}>
-          Likely {money(estimate.low)} – {money(estimate.high)} · {service.seats} seats
-        </Text>
+      )}
+      <View style={styles.cardTop}>
+        <Car color={accent} width={96} taxi={service.provider === 'taxi'} speed={cheapest} />
+        <View style={styles.cardText}>
+          <Text style={styles.serviceName}>{service.name}</Text>
+          <Text style={styles.seats}>{service.seats} seats</Text>
+        </View>
       </View>
-      <View style={[styles.openButton, { backgroundColor: accent }]}>
-        <Text style={[styles.openButtonText, service.provider === 'taxi' && { color: colors.ink }]}>
-          {link.label}
-        </Text>
+      <View style={styles.cardBottom}>
+        <View>
+          <Text style={styles.fare}>{money(estimate.fare)}</Text>
+          <Text style={styles.range}>
+            Likely {money(estimate.low)} – {money(estimate.high)}
+          </Text>
+        </View>
+        <View style={[styles.openButton, { backgroundColor: accent }]}>
+          <Text style={[styles.openButtonText, { color: onProviderColors[service.provider] }]}>
+            {link.label} ›
+          </Text>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: colors.page },
-  container: {
-    paddingBottom: 48,
-    // Keep a phone-width column on wide screens such as desktop browsers.
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
+  page: { flex: 1, backgroundColor: colors.night },
+  container: { paddingBottom: 56 },
+  // Keep a phone-width column on wide screens such as desktop browsers; the
+  // banner above it still runs the full width.
+  column: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16 },
+  sectionTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 10,
+    marginTop: 6,
   },
-  body: { paddingHorizontal: 16 },
-  tripCard: {
-    backgroundColor: colors.card,
+  sectionStripe: {
+    width: 14,
+    height: 18,
+    backgroundColor: colors.taxi,
+    transform: [{ skewX: '-20deg' }],
+  },
+  sectionStripePink: { backgroundColor: colors.lyft, marginRight: 8 },
+  sectionText: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    letterSpacing: 1,
+  },
+  glassCard: {
+    backgroundColor: colors.glass,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
     padding: 16,
-    paddingBottom: 4,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    marginBottom: 18,
   },
-  toggleRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  toggleRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
   toggle: {
     borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderColor: colors.fieldBorder,
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  toggleOn: { backgroundColor: colors.night, borderColor: colors.night },
-  toggleText: { fontWeight: '700', color: colors.ink },
-  toggleTextOn: { color: colors.taxi },
-  spinner: { marginTop: 24 },
-  error: { color: '#b3261e', marginTop: 12 },
-  tripSummary: { fontSize: 14, color: colors.muted, marginBottom: 12, fontWeight: '600' },
-  busy: {
-    fontSize: 13,
-    color: '#8a5a00',
-    backgroundColor: '#fff0c2',
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 12,
+  toggleOn: { backgroundColor: colors.taxi, borderColor: colors.taxi },
+  toggleText: { fontWeight: '800', color: colors.muted },
+  toggleTextOn: { color: colors.onTaxi },
+  error: { color: colors.danger, marginTop: 4, marginBottom: 12, fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  chip: {
+    backgroundColor: 'rgba(56, 225, 255, 0.12)',
+    borderColor: 'rgba(56, 225, 255, 0.45)',
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
+  chipWarn: { backgroundColor: 'rgba(255, 199, 44, 0.14)', borderColor: colors.taxi },
+  chipText: { color: colors.cyan, fontWeight: '700', fontSize: 13 },
+  chipTextWarn: { color: colors.taxi },
   card: {
+    backgroundColor: colors.glass,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 14,
+    marginBottom: 14,
+    shadowOpacity: 0.55,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
+  },
+  cardPressed: { opacity: 0.8, transform: [{ scale: 0.985 }] },
+  bestDeal: {
+    position: 'absolute',
+    top: -1,
+    right: 16,
+    backgroundColor: colors.cheapest,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
+  },
+  bestDealText: { color: colors.ink, fontSize: 11, fontWeight: '900', letterSpacing: 1.5 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardText: { flex: 1 },
+  serviceName: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  seats: { color: colors.faint, fontSize: 13, marginTop: 2, fontWeight: '600' },
+  cardBottom: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  fare: { color: colors.text, fontSize: 32, fontWeight: '900', fontStyle: 'italic' },
+  range: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  openButton: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  openButtonText: { fontWeight: '800' },
+  footnote: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 8,
+    lineHeight: 17,
+    backgroundColor: 'rgba(11, 16, 39, 0.75)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  howItWorks: { gap: 10, marginTop: 4 },
+  step: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingRight: 14,
-    paddingLeft: 18,
-    marginBottom: 12,
+    gap: 12,
+    backgroundColor: 'rgba(22, 30, 66, 0.6)',
+    borderRadius: 14,
+    padding: 12,
+  },
+  stepNumber: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    textAlign: 'center',
+    lineHeight: 30,
+    backgroundColor: colors.lyft,
+    color: '#fff',
+    fontWeight: '900',
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.line,
   },
-  cardCheapest: { borderColor: colors.cheapest, borderWidth: 2 },
-  cardPressed: { opacity: 0.7, transform: [{ scale: 0.99 }] },
-  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
-  cardText: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  serviceName: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  cheapestBadge: {
-    backgroundColor: colors.cheapest,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  cheapestText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  fare: { fontSize: 28, fontWeight: '800', marginTop: 4, color: colors.ink },
-  range: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  openButton: {
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  openButtonText: { color: '#fff', fontWeight: '700' },
-  footnote: { fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
+  stepText: { color: colors.text, fontWeight: '700', fontSize: 15, flex: 1 },
 });

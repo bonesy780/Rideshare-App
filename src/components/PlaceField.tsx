@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 
 import { searchPlaces } from '../places/geocode';
 import { Place } from '../places/types';
+import { colors } from '../theme';
 
 type Props = {
   label: string;
@@ -60,6 +61,7 @@ export function PlaceField({ label, placeholder, place, onChange }: Props) {
           value={text}
           onChangeText={setText}
           placeholder={placeholder}
+          placeholderTextColor={colors.faint}
           returnKeyType="search"
           onSubmitEditing={search}
           autoCorrect={false}
@@ -94,41 +96,56 @@ export function PlaceField({ label, placeholder, place, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  field: { marginBottom: 16 },
-  label: { fontSize: 13, fontWeight: '600', color: '#555', marginBottom: 6 },
+  field: { marginBottom: 14 },
+  label: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.taxi,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
   row: { flexDirection: 'row', gap: 8 },
   input: {
     flex: 1,
     // Lets the box shrink on narrow screens instead of pushing the button out.
     minWidth: 0,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
+    backgroundColor: colors.field,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 16,
+    color: colors.text,
   },
   searchButton: {
-    backgroundColor: '#222',
-    borderRadius: 8,
+    backgroundColor: colors.lyft,
+    borderRadius: 12,
     paddingHorizontal: 14,
     justifyContent: 'center',
-    minWidth: 80,
+    minWidth: 84,
     alignItems: 'center',
   },
-  searchButtonText: { color: '#fff', fontWeight: '600' },
-  message: { color: '#a33', marginTop: 6 },
-  result: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  searchButtonText: { color: '#fff', fontWeight: '800' },
+  message: { color: colors.danger, marginTop: 6 },
+  result: {
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.fieldBorder,
+  },
   chosen: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
+    backgroundColor: colors.field,
+    borderWidth: 1.5,
+    borderColor: colors.cyan,
+    borderRadius: 12,
     padding: 12,
   },
   chosenText: { flex: 1, marginRight: 12 },
-  placeName: { fontSize: 16, fontWeight: '600' },
-  placeAddress: { fontSize: 13, color: '#666', marginTop: 2 },
-  link: { color: '#0a66c2', fontWeight: '600' },
+  placeName: { fontSize: 16, fontWeight: '700', color: colors.text },
+  placeAddress: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  link: { color: colors.cyan, fontWeight: '800' },
 });
