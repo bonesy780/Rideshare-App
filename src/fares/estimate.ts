@@ -39,6 +39,8 @@ export type EstimateOptions = {
   airport?: boolean;
   /** The airport's rideshare fee, when the trip starts or ends at one. */
   airportFee?: number;
+  /** The airport's own premium over in-town prices (AIRPORT_PREMIUM if not given). */
+  airportPremium?: number;
   /** How well real prices back this market's numbers; thinner evidence widens ranges. */
   evidence?: Market['evidence'];
   /** True for a stand-in market outside every covered city. */
@@ -83,6 +85,7 @@ export function estimateFare(
     demand = 'normal',
     airport = false,
     airportFee,
+    airportPremium = AIRPORT_PREMIUM,
     evidence = 'quotes',
     fallback = false,
   }: EstimateOptions = {},
@@ -100,7 +103,7 @@ export function estimateFare(
   // Airport pickups and drop-offs cost more than the same trip in town (see
   // AIRPORT_PREMIUM in markets.ts), plus the airport's own fee.
   const fare = atAirport
-    ? roundToCents(rideshareFare(trip, rates) * AIRPORT_PREMIUM + (airportFee ?? AIRPORT_FEE))
+    ? roundToCents(rideshareFare(trip, rates) * airportPremium + (airportFee ?? AIRPORT_FEE))
     : rideshareFare(trip, rates);
   const band = rideshareBand(demand);
   const widen = EVIDENCE_WIDENING[fallback ? 'fallback' : evidence];
@@ -150,6 +153,7 @@ export function quoteTrip(
   const estimates = estimateAll(trip, market.services, minSeats, {
     demand,
     airportFee: airport?.rideshareFee,
+    airportPremium: airport?.premium,
     evidence: market.evidence,
     fallback: market.fallback,
   });

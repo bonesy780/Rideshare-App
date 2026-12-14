@@ -28,6 +28,14 @@
     },
     "experiments": {
       "baseUrl": "/Rideshare-App"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Rideshare uses your location to fill in your pickup spot."
+        }
+      ]
+    ]
   }
 }
