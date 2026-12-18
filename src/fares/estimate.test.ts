@@ -85,7 +85,16 @@ test('Edmonton estimates stay close to the real quotes they were fitted to', () 
   const fareFor = (id: string, trip: { distanceKm: number; durationMin: number }) =>
     estimateAll(trip).find((e) => e.service.id === id)!.fare;
   const riverCree = { distanceKm: 20.1, durationMin: 31 };
-  assert.ok(Math.abs(fareFor('lyft', riverCree) - 19.93) <= 1, 'Lyft to River Cree');
+  // The same trip was $19.93 on a quiet Sunday evening and $29 on a Friday
+  // afternoon: the typical price sits between, and the ranges cover both.
+  const normal = estimateAll(riverCree, undefined, 1, { demand: 'normal' }).find((e) => e.service.id === 'lyft')!;
+  assert.ok(normal.fare > 22 && normal.fare < 26, `typical ${normal.fare}`);
+  assert.ok(normal.low <= 19.93, `low ${normal.low}`);
+  const friday = estimateAll({ distanceKm: 20.1, durationMin: 36 }, undefined, 1, { demand: 'busy' });
+  for (const id of ['uberx', 'lyft']) {
+    const e = friday.find((x) => x.service.id === id)!;
+    assert.ok(e.low <= 29 && 29 <= e.high && Math.abs(e.fare - 29) < 2, `${id} Friday ${e.fare}`);
+  }
   assert.ok(Math.abs(fareFor('lyft-xl', riverCree) - 47.93) <= 2.5, 'Lyft XL to River Cree');
   const shortTrip = { distanceKm: 4.2, durationMin: 11 };
   assert.ok(Math.abs(fareFor('uberx', shortTrip) - 11) <= 1, 'short UberX trip');

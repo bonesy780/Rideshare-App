@@ -9,8 +9,13 @@
 // fitted to real quotes. Calibration trips so far:
 // - Lyft, 2026-12-13 (Sunday evening, no surge): 1958 121 St SW to River Cree
 //   Casino, 20.1 km / 31 min. Standard $19.93, XL $47.93.
+// - A rider's real fare on the same trip, 2026-12-18 (Friday 3:40 pm): $29.
 // - Uber's published average UberX fare for short Edmonton trips (about
 //   4 km / 11 min): about $11.
+// The same 20 km trip cost $19.93 on a quiet Sunday evening and $29 on a
+// Friday afternoon, so the standard rates aim between them (about $24) and
+// the price range covers both. Short trips stay at Uber's $11 average: the
+// fixed part dropped and the per-km and per-minute parts rose.
 // Add more quotes here and refit when estimates drift. Update `checked`
 // whenever a value is confirmed.
 
@@ -62,14 +67,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 4,
     rates: {
       kind: 'rideshare',
-      baseFare: 3.6,
-      perKm: 0.47,
-      perMinute: 0.1,
+      baseFare: 2.45,
+      perKm: 0.638,
+      perMinute: 0.136,
       bookingFee: 4.5,
       minimumFare: 5.0,
     },
     confidence: 'estimated',
-    checked: '2026-12-13',
+    checked: '2026-12-18',
   },
   {
     id: 'uberxl',
@@ -94,14 +99,14 @@ export const EDMONTON_SERVICES: Service[] = [
     seats: 4,
     rates: {
       kind: 'rideshare',
-      baseFare: 3.5,
-      perKm: 0.45,
-      perMinute: 0.1,
+      baseFare: 2.4,
+      perKm: 0.62,
+      perMinute: 0.132,
       bookingFee: 4.5,
       minimumFare: 5.0,
     },
     confidence: 'estimated',
-    checked: '2026-12-13',
+    checked: '2026-12-18',
   },
   {
     id: 'lyft-xl',

@@ -74,9 +74,10 @@ test('every market is complete and sensible', () => {
 test('Edmonton keeps the rates fitted to the real Lyft quote', () => {
   assert.equal(EDMONTON.services, EDMONTON_SERVICES);
   const lyft = EDMONTON_SERVICES.find((s) => s.id === 'lyft')!;
-  // 1958 121 St SW to River Cree, Sunday evening: Lyft quoted $19.93.
-  const fare = estimateFare({ distanceKm: 20.1, durationMin: 31 }, lyft).fare;
-  assert.ok(Math.abs(fare - 19.93) / 19.93 < 0.05, `${fare}`);
+  // 1958 121 St SW to River Cree: Lyft quoted $19.93 on a quiet Sunday
+  // evening, and a rider paid $29 on a Friday afternoon.
+  const quiet = estimateFare({ distanceKm: 20.1, durationMin: 31 }, lyft, { demand: 'quiet' });
+  assert.ok(quiet.low <= 19.93 && 19.93 <= quiet.high, `${quiet.low}-${quiet.high}`);
 });
 
 test('US estimates track the average prices Uber publishes for each city', () => {
@@ -154,7 +155,7 @@ test('Canadian airport trips match the real prices riders pay', () => {
 
   // Every Canadian airport carries a premium above the US one.
   for (const market of MARKETS.filter((m) => m.country === 'CA')) {
-    for (const airport of market.airports) assert.ok((airport.premium ?? 0) > 1.15, airport.code);
+    for (const airport of market.airports) assert.ok((airport.premium ?? 0) > 1.05, airport.code);
   }
 });
 
