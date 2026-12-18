@@ -27,7 +27,9 @@ export function demandLevel(when: Date, timeZone: string = EDMONTON_TIME_ZONE): 
   // Bar close: Friday and Saturday nights, running past midnight.
   const lateWeekend =
     ((day === 5 || day === 6) && hour >= 22) || ((day === 6 || day === 0) && hour < 3);
-  const rushHour = weekday && ((hour >= 7 && hour < 9) || (hour >= 16 && hour < 18));
+  // Friday's afternoon rush starts an hour early.
+  const eveningStart = day === 5 ? 15 : 16;
+  const rushHour = weekday && ((hour >= 7 && hour < 9) || (hour >= eveningStart && hour < 18));
   if (lateWeekend || rushHour) return 'busy';
   if (hour >= 1 && hour < 6) return 'quiet';
   return 'normal';
@@ -41,8 +43,21 @@ export function trafficFactor(level: DemandLevel): number {
 /** Multipliers on an Uber or Lyft estimate for the likely price range. */
 export function rideshareBand(level: DemandLevel): { low: number; high: number } {
   return {
-    quiet: { low: 0.9, high: 1.15 },
-    normal: { low: 0.9, high: 1.25 },
-    busy: { low: 0.95, high: 1.75 },
+    // Real fares run from about 18% under the typical price (a quiet Sunday
+    // evening) to 25% over it, before any surge.
+    quiet: { low: 0.82, high: 1.15 },
+    normal: { low: 0.82, high: 1.25 },
+    // Busy prices already include the expected surge (see expectedSurge).
+    busy: { low: 0.83, high: 1.5 },
   }[level];
+}
+
+/**
+ * How much Uber and Lyft usually charge over their normal price at this level
+ * of demand. Busy times (rush hours, Friday afternoons, bar close) usually
+ * carry some surge: a real Friday 3:40 pm Edmonton fare was $29 for a trip
+ * that cost $19.93 on a quiet Sunday evening.
+ */
+export function expectedSurge(level: DemandLevel): number {
+  return { quiet: 1, normal: 1, busy: 1.15 }[level];
 }

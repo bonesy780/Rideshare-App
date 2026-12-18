@@ -1,4 +1,4 @@
-import { DemandLevel, rideshareBand } from './demand';
+import { DemandLevel, expectedSurge, rideshareBand } from './demand';
 import { Airport, AIRPORT_PREMIUM, airportAt, findMarket, Market } from './markets';
 import {
   EDMONTON_SERVICES,
@@ -106,9 +106,10 @@ export function estimateFare(
   // Airport pickups and drop-offs cost more than the same trip in town (see
   // AIRPORT_PREMIUM in markets.ts), plus the airport's own fee.
   const premium = service.seats >= 6 ? (airportXlPremium ?? airportPremium) : airportPremium;
+  const surge = expectedSurge(demand);
   const fare = atAirport
-    ? roundToCents(rideshareFare(trip, rates) * premium + (airportFee ?? AIRPORT_FEE))
-    : rideshareFare(trip, rates);
+    ? roundToCents(rideshareFare(trip, rates) * premium * surge + (airportFee ?? AIRPORT_FEE))
+    : roundToCents(rideshareFare(trip, rates) * surge);
   const band = rideshareBand(demand);
   const widen = EVIDENCE_WIDENING[fallback ? 'fallback' : evidence];
   return {
