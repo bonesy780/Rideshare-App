@@ -241,3 +241,68 @@ export const UBER_US_ROUTES: CalibrationTrip[] = [
   { market: 'richmond', route: 'RIC-Museum', miles: 14, minutes: 22, price: 33, airport: true },
   { market: 'richmond', route: 'Museum-RIC', miles: 14, minutes: 21, price: 38, airport: true },
 ];
+
+// Real Uber prices used to fit the Canadian fares in markets.ts. Each row is
+// the average price Uber published on its route page
+// (https://www.uber.com/global/en/r/routes/<from>-to-<to>/) for the month
+// before the page was read (2026-12-20), with Uber's distance and time. These
+// are trips from a city to a neighbouring suburb, none at an airport, so they
+// set each city's level without airport fees getting in the way. `xl` is the
+// UberXL average on the same page, where shown.
+export type CaCalibrationTrip = {
+  market: string;
+  route: string;
+  km: number;
+  minutes: number;
+  /** Average UberX price, Canadian dollars, taxes in. */
+  price: number;
+  /** Average UberXL price, when the page shows one. */
+  xl?: number;
+};
+
+export const UBER_CA_ROUTES: CaCalibrationTrip[] = [
+  { market: 'toronto', route: 'Toronto-Mississauga', km: 20, minutes: 27, price: 37, xl: 75 },
+  { market: 'toronto', route: 'Toronto-Vaughan', km: 14, minutes: 22, price: 25, xl: 72 },
+  { market: 'toronto', route: 'Toronto-Markham', km: 14, minutes: 22, price: 24, xl: 64 },
+  { market: 'vancouver', route: 'Vancouver-Burnaby', km: 9, minutes: 19, price: 19, xl: 40 },
+  { market: 'vancouver', route: 'Vancouver-Richmond', km: 12, minutes: 24, price: 29, xl: 54 },
+  { market: 'vancouver', route: 'Vancouver-Surrey', km: 32, minutes: 39, price: 48, xl: 86 },
+  { market: 'calgary', route: 'Calgary-Airdrie', km: 27, minutes: 25, price: 38, xl: 75 },
+  { market: 'calgary', route: 'Calgary-Chestermere', km: 17, minutes: 22, price: 28, xl: 67 },
+  { market: 'calgary', route: 'Calgary-Cochrane', km: 36, minutes: 34, price: 60, xl: 106 },
+  { market: 'edmonton', route: 'Edmonton-StAlbert', km: 16, minutes: 22, price: 23, xl: 55 },
+  { market: 'edmonton', route: 'Edmonton-StonyPlain', km: 35, minutes: 35, price: 43, xl: 78 },
+  { market: 'montreal', route: 'Montreal-Laval', km: 16, minutes: 25, price: 26, xl: 61 },
+  { market: 'montreal', route: 'Montreal-Longueuil', km: 16, minutes: 28, price: 27, xl: 55 },
+  { market: 'ottawa', route: 'Ottawa-Gatineau', km: 11, minutes: 20, price: 24, xl: 37 },
+  { market: 'quebec-city', route: 'Quebec-Levis', km: 19, minutes: 23, price: 33, xl: 78 },
+  { market: 'hamilton', route: 'Hamilton-Burlington', km: 16, minutes: 19, price: 32 },
+  { market: 'kitchener-waterloo', route: 'Kitchener-Waterloo', km: 8, minutes: 14, price: 17, xl: 33 },
+  { market: 'kitchener-waterloo', route: 'Kitchener-Cambridge', km: 14, minutes: 17, price: 22, xl: 49 },
+  { market: 'london-on', route: 'London-StThomas', km: 28, minutes: 31, price: 40, xl: 92 },
+  { market: 'winnipeg', route: 'Winnipeg-Selkirk', km: 38, minutes: 40, price: 58, xl: 125 },
+  { market: 'saskatoon', route: 'Saskatoon-Martensville', km: 20, minutes: 21, price: 42, xl: 63 },
+  { market: 'regina', route: 'Regina-WhiteCity', km: 19, minutes: 21, price: 33, xl: 57 },
+  { market: 'victoria', route: 'Victoria-Langford', km: 16, minutes: 23, price: 39, xl: 66 },
+  { market: 'victoria', route: 'Victoria-Saanich', km: 6, minutes: 13, price: 21, xl: 38 },
+  { market: 'windsor', route: 'Windsor-LaSalle', km: 11, minutes: 15, price: 20, xl: 50 },
+  { market: 'windsor', route: 'Windsor-Tecumseh', km: 9, minutes: 14, price: 19, xl: 50 },
+  { market: 'kelowna', route: 'Kelowna-WestKelowna', km: 14, minutes: 17, price: 34, xl: 55 },
+  { market: 'oshawa', route: 'Oshawa-Whitby', km: 9, minutes: 14, price: 17, xl: 35 },
+  { market: 'niagara', route: 'StCatharines-NiagaraFalls', km: 19, minutes: 19, price: 31, xl: 59 },
+  { market: 'barrie', route: 'Barrie-Innisfil', km: 11, minutes: 15, price: 18, xl: 38 },
+];
+
+// Uber's average prices from Canadian airports into their city, from the
+// route pages (uber.com/global/en/r/routes/<airport>-to-<city>/). They include
+// the airport's rideshare fee and set each airport's premium in markets.ts.
+export const UBER_CA_AIRPORT_ROUTES: (CaCalibrationTrip & { airport: string })[] = [
+  { market: 'vancouver', airport: 'YVR', route: 'YVR-Vancouver', km: 12, minutes: 27, price: 39, xl: 55 },
+  { market: 'toronto', airport: 'YYZ', route: 'YYZ-Toronto', km: 24, minutes: 29, price: 46, xl: 77 },
+  { market: 'calgary', airport: 'YYC', route: 'YYC-Calgary', km: 20, minutes: 23, price: 41, xl: 68 },
+  { market: 'edmonton', airport: 'YEG', route: 'YEG-Edmonton', km: 30, minutes: 29, price: 45, xl: 80 },
+  { market: 'montreal', airport: 'YUL', route: 'YUL-Montreal', km: 17, minutes: 25, price: 41, xl: 69 },
+  { market: 'ottawa', airport: 'YOW', route: 'YOW-Ottawa', km: 16, minutes: 20, price: 32, xl: 54 },
+  { market: 'winnipeg', airport: 'YWG', route: 'YWG-Winnipeg', km: 11, minutes: 20, price: 25, xl: 43 },
+  { market: 'halifax', airport: 'YHZ', route: 'YHZ-Halifax', km: 33, minutes: 28, price: 58, xl: 83 },
+];

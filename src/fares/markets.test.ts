@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { UBER_US_ROUTES } from './calibration';
+import { UBER_CA_AIRPORT_ROUTES, UBER_CA_ROUTES, UBER_US_ROUTES } from './calibration';
 import { estimateFare, quoteTrip } from './estimate';
 import { airportAt, EDMONTON, findMarket, MARKETS, marketById } from './markets';
 import { EDMONTON_SERVICES } from './rates';
@@ -46,6 +46,9 @@ test('places outside every city get a rough national stand-in', () => {
   assert.equal(findMarket(place(55.17, -118.8)).currency, 'CAD'); // Grande Prairie
 });
 
+// Canadian cities Lyft doesn't serve.
+const NO_LYFT = ['victoria', 'kelowna', 'barrie', 'st-johns'];
+
 test('every market is complete and sensible', () => {
   const ids = new Set<string>();
   for (const market of MARKETS) {
@@ -53,7 +56,8 @@ test('every market is complete and sensible', () => {
     ids.add(market.id);
     assert.ok(market.services.some((s) => s.provider === 'uber'), market.id);
     assert.ok(market.services.some((s) => s.provider === 'taxi'), market.id);
-    assert.equal(market.services.some((s) => s.provider === 'lyft'), market.country !== 'MX', market.id);
+    const noLyft = market.country === 'MX' || NO_LYFT.includes(market.id);
+    assert.equal(market.services.some((s) => s.provider === 'lyft'), !noLyft, market.id);
     assert.ok(market.radiusKm > 0 && market.airports.length > 0, market.id);
     assert.doesNotThrow(() => new Intl.DateTimeFormat('en', { timeZone: market.timeZone }), market.id);
     for (const a of market.airports) {
@@ -98,6 +102,66 @@ test('US estimates track the average prices Uber publishes for each city', () =>
   assert.ok(mean < 0.08, `mean error ${(mean * 100).toFixed(1)}%`);
   const within15 = errors.filter((e) => e <= 0.15).length / errors.length;
   assert.ok(within15 > 0.85, `${(within15 * 100).toFixed(0)}% within 15%`);
+});
+
+test('Canadian estimates track the average prices Uber publishes for each city', () => {
+  // Every city is set against Edmonton, whose rates are fitted to real quotes
+  // on a "typical" day. Uber's averages for Edmonton run 1.20 times those, so
+  // every city's averages should too.
+  const EDMONTON_LEVEL = 1.2;
+  const ratios: number[] = [];
+  for (const row of UBER_CA_ROUTES) {
+    const market = marketById(row.market)!;
+    assert.ok(market, row.market);
+    assert.equal(market.country, 'CA');
+    const trip = { distanceKm: row.km, durationMin: row.minutes };
+    const uberx = market.services.find((s) => s.id === 'uberx')!;
+    const ratio = (estimateFare(trip, uberx).fare * EDMONTON_LEVEL) / row.price;
+    ratios.push(ratio);
+    assert.ok(Math.abs(ratio - 1) < 0.25, `${row.route}: ${ratio.toFixed(2)}`);
+    if (row.xl) {
+      const uberxl = market.services.find((s) => s.id === 'uberxl')!;
+      const xlRatio = (estimateFare(trip, uberxl).fare * EDMONTON_LEVEL) / row.xl;
+      assert.ok(Math.abs(xlRatio - 1) < 0.3, `${row.route} XL: ${xlRatio.toFixed(2)}`);
+    }
+  }
+  const mean = ratios.reduce((a, r) => a + Math.abs(r - 1), 0) / ratios.length;
+  assert.ok(mean < 0.08, `mean error ${(mean * 100).toFixed(1)}%`);
+  // Every city with a published route has its own market.
+  assert.ok(new Set(UBER_CA_ROUTES.map((r) => r.market)).size >= 19);
+});
+
+test("Canadian airport trips track Uber's published airport averages", () => {
+  for (const row of UBER_CA_AIRPORT_ROUTES) {
+    const market = marketById(row.market)!;
+    const airport = market.airports.find((a) => a.code === row.airport)!;
+    const trip = { distanceKm: row.km, durationMin: row.minutes };
+    const options = {
+      airportFee: airport.rideshareFee,
+      airportPremium: airport.premium,
+      airportXlPremium: airport.xlPremium,
+    };
+    const uberx = market.services.find((s) => s.id === 'uberx')!;
+    const fare = estimateFare(trip, uberx, options).fare;
+    assert.ok(Math.abs(fare - row.price) < 1, `${row.route}: ${fare} vs ${row.price}`);
+    const uberxl = market.services.find((s) => s.id === 'uberxl')!;
+    const xl = estimateFare(trip, uberxl, options).fare;
+    assert.ok(Math.abs(xl - row.xl!) < 1.5, `${row.route} XL: ${xl} vs ${row.xl}`);
+  }
+});
+
+test('major Canadian cities each get their own prices', () => {
+  const at = (lat: number, lng: number) => findMarket(place(lat, lng, 'ca')).id;
+  assert.equal(at(43.3255, -79.799), 'hamilton'); // Burlington
+  assert.equal(at(43.8971, -78.8658), 'oshawa');
+  assert.equal(at(44.3894, -79.6903), 'barrie');
+  assert.equal(at(43.0896, -79.0849), 'niagara'); // Niagara Falls, Ontario
+  assert.equal(at(42.3149, -83.0364), 'windsor');
+  assert.equal(at(49.888, -119.496), 'kelowna');
+  assert.equal(at(47.5615, -52.7126), 'st-johns');
+  assert.equal(at(45.4765, -75.7013), 'ottawa'); // Gatineau
+  // Niagara Falls, New York stays American.
+  assert.equal(findMarket(place(43.0962, -79.0377, 'us')).country, 'US');
 });
 
 test('a short Chicago trip matches the city rate study', () => {
@@ -153,9 +217,9 @@ test('Canadian airport trips match the real prices riders pay', () => {
   const fittedXl = average.estimates.find((e) => e.service.id === 'uberxl')!.fare;
   assert.ok(Math.abs(fittedXl - 55) < 1, `fitted XL ${fittedXl}`);
 
-  // Every Canadian airport carries a premium above the US one.
+  // No Canadian airport is cheaper than town (Winnipeg's barely costs more).
   for (const market of MARKETS.filter((m) => m.country === 'CA')) {
-    for (const airport of market.airports) assert.ok((airport.premium ?? 0) > 1.05, airport.code);
+    for (const airport of market.airports) assert.ok((airport.premium ?? 0) >= 1, airport.code);
   }
 });
 
