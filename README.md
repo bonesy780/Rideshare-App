@@ -1,6 +1,6 @@
 # Rideshare
 
-A website and phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. **Compare every ride. Pay less, ride better.** Covers about 80 cities across the US, Canada and Mexico, with rough prices anywhere else.
+A website and phone app (iPhone and Android) that compares estimated ride costs across Uber, Lyft and taxis. **Compare every ride. Pay less, ride better.** Covers about 85 cities across the US, Canada (21 cities, every major one) and Mexico, with rough prices anywhere else.
 
 ## Website
 
@@ -30,7 +30,7 @@ The website is built from this same code and published to GitHub Pages at https:
 
 `src/fares/markets.ts` lists every city the app prices: its currency, time zone, airports and fees, and the rules for each service. The pickup decides the city (`findMarket`); pickups outside every city get national middle prices with wide ranges. `src/fares/rates.ts` holds Edmonton's rules, and `src/fares/estimate.ts` turns a trip's driving distance and time into a price range, cheapest first. Run the tests with `npm test`.
 
-- **Uber and Lyft** price trips upfront, so old rate cards mislead (they were about 50% high in Edmonton). US prices are fitted to the 223 average UberX prices Uber publishes on its city pages (`src/fares/calibration.ts`): the fit is off by 6.5% on average and within 15% on 90% of routes, and the tests check it. Edmonton is fitted to a real Lyft quote; other Canadian cities scale Edmonton by Uber's published destination prices. Lyft uses Uber's numbers, since studies find neither consistently cheaper. Markets marked `estimated` borrow from similar cities and show wider ranges.
+- **Uber and Lyft** price trips upfront, so old rate cards mislead (they were about 50% high in Edmonton). US prices are fitted to the 223 average UberX prices Uber publishes on its city pages (`src/fares/calibration.ts`): the fit is off by 6.5% on average and within 15% on 90% of routes, and the tests check it. Edmonton is fitted to real quotes; the other 20 Canadian cities scale Edmonton by the average prices Uber publishes for 30 in-town routes and 8 airport routes across Canada, which the tests also check. Lyft is left out where it doesn't operate (Victoria, Kelowna, Barrie, St. John's). Lyft uses Uber's numbers, since studies find neither consistently cheaper. Markets marked `estimated` borrow from similar cities and show wider ranges.
 - **Taxi** rates are each city's regulated meter rates where we found them (Edmonton's from [Bylaw 17400](https://webdocs.edmonton.ca/bylaws/17400-Vehicle-for-Hire-Bylaw-C-20250401.pdf)), marked `official` or `estimated`.
 
 ## Maps services

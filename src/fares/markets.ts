@@ -26,11 +26,10 @@ import { EDMONTON_SERVICES, MeteredTaxiRates, RideshareRates, Service } from './
 // is off by 6.5% on average. Cities without published routes use the scale of
 // similar nearby markets, and say so with evidence: 'estimated'.
 //
-// Canada: Edmonton's rates are fitted to a real Lyft quote (see rates.ts).
-// Other Canadian cities scale Edmonton by the ratio of the average UberX
-// prices Uber publishes for popular destinations in each city (taxes
-// included), blended with the ratio of the last published rate cards where
-// they exist. These are less certain, so they show wider ranges.
+// Canada: Edmonton's rates are fitted to real quotes (see rates.ts). Other
+// Canadian cities scale Edmonton by how their average UberX prices on Uber's
+// published routes compare with Edmonton's (see CA_CITIES). Cities with only
+// one published route, or none, are less certain and show wider ranges.
 //
 // Mexico: no Lyft. Uber's popular-destination averages in pesos set the level.
 //
@@ -660,56 +659,75 @@ type CaCity = {
   at: [number, number];
   radiusKm: number;
   airports: Airport[];
-  /** Price level against Edmonton. */
+  /** UberX and Lyft price level against Edmonton's fitted rates. */
   scale: number;
+  /** How XL sizes compare with Edmonton's, on top of `scale`. 1 unless measured. */
+  xlScale?: number;
+  evidence: Market['evidence'];
+  /** False where Lyft doesn't operate. */
+  lyft?: boolean;
   taxi: Omit<TaxiInput, 'checked'> & { checked?: string };
   taxiSource: string;
 };
 
-// Canadian scales against Edmonton. Uber's average UberX price to popular
-// destinations (CA$, taxes in) in each city, divided by Edmonton's CA$11.80,
-// gives one estimate; where 2020 rate cards exist (Daily Hive comparison) their
-// after-tax ratio gives another, and the two are averaged geometrically.
-//   Toronto 15.60/11.80 = 1.32, cards 0.95 -> 1.12
-//   Vancouver 11.40 -> 0.97, cards 1.17 -> 1.07
-//   Calgary 13.50 (without far-off CrossIron Mills) -> 1.14, cards 0.90 -> 1.01
-//   Montreal 16.40 -> 1.39 (the 2020 card was a regulated pilot, not used)
-//   Ottawa 13.80 -> 1.17, Winnipeg 13.80 -> 1.17, Halifax 14.40 -> 1.22,
-//   Hamilton 14.70 (without Aldershot station) -> 1.25, Quebec City 19.20 -> 1.63,
-//   Victoria 20.80 -> 1.76
-// Kitchener-Waterloo, London, Saskatoon and Regina have no published prices
-// and borrow 1.10 to 1.15 from cities of similar size.
-// Canadian airport trips cost far more than the same distance in town: on
-// Uber's YVR, YYZ, YYC, YEG, YUL, YOW, YWG and YHZ route pages
-// (uber.com/global/en/r/routes/<airport>-to-<city>), the average UberX price
-// to the city ran 1.1 to 1.8 times the in-town fare for that distance and
-// time, after the airport fee. Those airports use their own fitted premium
-// (refit 2026-12-18 with Edmonton's new rates):
-//   YVR CA$39, 12 km, 27 min -> 1.79    YYZ CA$46, 24 km, 29 min -> 1.43
-//   YYC CA$41, 20 km, 23 min -> 1.61    YEG CA$45, 30 km, 29 min -> 1.39
-//   YUL CA$41, 17 km, 25 min -> 1.26    YOW CA$32, 16 km, 20 min -> 1.16
-//   YWG CA$25, 11 km, 20 min -> 1.08    YHZ CA$58, 33 km, 28 min -> 1.39
-// XL rides cost relatively less extra: Uber's UberXL averages on the same
-// pages (YVR CA$55, YYZ 77, YYC 68, YEG 80, YUL 69, YOW 54, YWG 43, YHZ 83)
-// give XL premiums of 1.0 to 1.39, so XL sizes use those (median 1.17).
-// Other Canadian airports use the medians, 1.39 and 1.17. A rider's real YVR to Westin
-// Bayshore fare (CA$45, Dec 2026) was what showed the old 1.19 ran low here.
+// Canadian scales against Edmonton, fitted to real prices
+// -------------------------------------------------------
+// Uber publishes, on a route page for each city and its neighbours
+// (uber.com/global/en/r/routes/<city>-to-<suburb>/), the average UberX and
+// UberXL prices riders paid over the past month, with the distance and time.
+// The 30 in-town routes in calibration.ts (UBER_CA_ROUTES), read 2026-12-20,
+// cover 19 cities. Each city's scale is its price against Edmonton's fitted
+// rates for the same distance and time, divided by Edmonton's own (the two
+// Edmonton routes run 1.20 times its quote-fitted rates, because they average
+// every hour of the day). So every city sits at the same "typical" level
+// Edmonton's real quotes set:
+//   Toronto 1.155 (3 routes)   Vancouver 1.20 (3)   Calgary 1.23 (3)
+//   Montréal 1.06 (2)          Kitchener-Waterloo 1.01 (2)
+//   Victoria 1.49 (2)          Windsor 1.06 (2)
+// Cities with one route are less certain: where an older estimate from Uber's
+// popular-destination averages exists, the two are averaged geometrically
+// (Ottawa 1.20 & 1.17 -> 1.18, Québec City 1.24 & 1.63 -> 1.42, Hamilton
+// 1.35 & 1.25 -> 1.30, Winnipeg 1.32 & 1.17 -> 1.24); otherwise the route
+// alone sets it (London 1.15, Saskatoon 1.55, Regina 1.25, Kelowna 1.56,
+// Oshawa 0.97, Niagara 1.19, Barrie 0.94). Those keep 'estimated' and wider
+// ranges. Halifax and St. John's have no in-town routes and use Uber's
+// popular-destination average (Halifax CA$14.40 against Edmonton's CA$11.80).
+//
+// UberXL on the same pages varies more between cities than UberX does, so XL
+// sizes get their own factor (xlScale): the city's XL-to-X ratio against
+// Edmonton's, halved (geometrically) toward 1 for one-route cities.
+//
+// Lyft operates in every city here except Victoria, Kelowna, Barrie and
+// St. John's (Lyft's own launch posts: Toronto and Hamilton 2017, Metro
+// Vancouver 2020, Calgary and Edmonton 2022, Québec, Southwest Ontario
+// including Kitchener-Waterloo, London, Niagara and Windsor 2023, Winnipeg
+// 2024, Halifax, Regina and Saskatoon 2025).
+//
+// Canadian airport trips cost far more than the same distance in town. Each
+// airport's premium is fitted to Uber's average from the airport into its city
+// (UBER_CA_AIRPORT_ROUTES in calibration.ts), after the airport fee:
+//   YVR 1.60  YYZ 1.39  YYC 1.32  YEG 1.39  YUL 1.65  YOW 1.15  YWG 1.01  YHZ 1.39
+// XL rides cost relatively less extra; their premiums come from the UberXL
+// averages on the same pages. Other Canadian airports use the medians.
 export const CA_AIRPORT_PREMIUM = 1.39;
 export const CA_AIRPORT_XL_PREMIUM = 1.17;
-const CHECKED_CA = '2026-12-14';
+const CHECKED_CA = '2026-12-20';
 const MB = 'America/Winnipeg';
+const ONTARIO_TAXI = { flag: 4.0, perDistance: 1.85, waitingPerHour: 30, confidence: 'estimated' } as const;
 const CA_CITIES: CaCity[] = [
   {
-    id: 'calgary', name: 'Calgary', timeZone: 'America/Edmonton', at: [51.0447, -114.0719], radiusKm: 45, scale: 1.01,
-    airports: [airport('YYC', 'Calgary Airport', 51.1215, -114.0076, 4, 1.61, 1.39)],
+    id: 'calgary', name: 'Calgary', timeZone: 'America/Edmonton', at: [51.0447, -114.0719], radiusKm: 45, scale: 1.23,
+    xlScale: 0.97, evidence: 'published-averages',
+    airports: [airport('YYC', 'Calgary Airport', 51.1215, -114.0076, 4, 1.32, 1.18)],
     // City of Calgary maximum: $4.50 for the first 120 m, then 23¢ per 120 m.
     taxi: { flag: 4.5, perDistance: 1.9167, stepMetres: 120, waitingPerHour: 41.4, confidence: 'official' },
     taxiSource: 'City of Calgary maximum meter rates',
   },
   {
-    id: 'toronto', name: 'Toronto', timeZone: 'America/Toronto', at: [43.6532, -79.3832], radiusKm: 45, scale: 1.12,
+    id: 'toronto', name: 'Toronto', timeZone: 'America/Toronto', at: [43.6532, -79.3832], radiusKm: 45, scale: 1.155,
+    xlScale: 1.22, evidence: 'published-averages',
     airports: [
-      airport('YYZ', 'Pearson Airport', 43.6777, -79.6248, 4, 1.43, 1.23),
+      airport('YYZ', 'Pearson Airport', 43.6777, -79.6248, 4, 1.39, 0.98),
       airport('YTZ', 'Billy Bishop Airport', 43.6275, -79.3962, 2),
     ],
     // City of Toronto: meters start at $4.25, then 25¢ per 143 m.
@@ -717,85 +735,139 @@ const CA_CITIES: CaCity[] = [
     taxiSource: 'City of Toronto meter rates',
   },
   {
-    id: 'hamilton', name: 'Hamilton', timeZone: 'America/Toronto', at: [43.2557, -79.8711], radiusKm: 25, scale: 1.25,
+    id: 'oshawa', name: 'Oshawa–Whitby', timeZone: 'America/Toronto', at: [43.8971, -78.8658], radiusKm: 20, scale: 0.97,
+    xlScale: 1.03, evidence: 'estimated',
+    airports: [airport('YOO', 'Oshawa Airport', 43.9228, -78.895, 0)],
+    taxi: ONTARIO_TAXI,
+    taxiSource: 'typical Ontario meter rates',
+  },
+  {
+    id: 'barrie', name: 'Barrie', timeZone: 'America/Toronto', at: [44.3894, -79.6903], radiusKm: 25, scale: 0.94,
+    xlScale: 1.03, evidence: 'estimated', lyft: false,
+    airports: [airport('YLS', 'Lake Simcoe Airport', 44.4853, -79.5556, 0)],
+    taxi: ONTARIO_TAXI,
+    taxiSource: 'typical Ontario meter rates',
+  },
+  {
+    id: 'hamilton', name: 'Hamilton', timeZone: 'America/Toronto', at: [43.2557, -79.8711], radiusKm: 25, scale: 1.3,
+    evidence: 'estimated',
     airports: [airport('YHM', 'Hamilton Airport', 43.1736, -79.935, 3)],
-    taxi: { flag: 4.0, perDistance: 1.8, waitingPerHour: 30, confidence: 'estimated' },
+    taxi: ONTARIO_TAXI,
+    taxiSource: 'typical Ontario meter rates',
+  },
+  {
+    id: 'niagara', name: 'St. Catharines–Niagara', timeZone: 'America/Toronto', at: [43.1594, -79.2469], radiusKm: 25,
+    scale: 1.19, xlScale: 0.96, evidence: 'estimated',
+    airports: [airport('YCM', 'Niagara District Airport', 43.1917, -79.1717, 0)],
+    taxi: ONTARIO_TAXI,
     taxiSource: 'typical Ontario meter rates',
   },
   {
     id: 'kitchener-waterloo', name: 'Kitchener–Waterloo', timeZone: 'America/Toronto', at: [43.4516, -80.4925], radiusKm: 25,
-    scale: 1.15,
+    scale: 1.01, xlScale: 1.05, evidence: 'published-averages',
     airports: [airport('YKF', 'Waterloo Airport', 43.4608, -80.3786, 3)],
-    taxi: { flag: 4.0, perDistance: 1.9, waitingPerHour: 30, confidence: 'estimated' },
+    taxi: { ...ONTARIO_TAXI, perDistance: 1.9 },
     taxiSource: 'typical Ontario meter rates',
   },
   {
-    id: 'london-on', name: 'London, Ontario', timeZone: 'America/Toronto', at: [42.9849, -81.2453], radiusKm: 25, scale: 1.1,
+    id: 'london-on', name: 'London, Ontario', timeZone: 'America/Toronto', at: [42.9849, -81.2453], radiusKm: 25, scale: 1.15,
+    xlScale: 1.045, evidence: 'estimated',
     airports: [airport('YXU', 'London Airport', 43.0356, -81.1539, 3)],
-    taxi: { flag: 4.0, perDistance: 1.85, waitingPerHour: 30, confidence: 'estimated' },
+    taxi: ONTARIO_TAXI,
     taxiSource: 'typical Ontario meter rates',
   },
   {
-    id: 'ottawa', name: 'Ottawa–Gatineau', timeZone: 'America/Toronto', at: [45.4215, -75.6972], radiusKm: 35, scale: 1.17,
-    airports: [airport('YOW', 'Ottawa Airport', 45.3225, -75.6692, 5, 1.16, 1.07)],
+    id: 'windsor', name: 'Windsor', timeZone: 'America/Toronto', at: [42.3149, -83.0364], radiusKm: 25, scale: 1.06,
+    xlScale: 1.31, evidence: 'published-averages',
+    airports: [airport('YQG', 'Windsor Airport', 42.2756, -82.9556, 3)],
+    taxi: ONTARIO_TAXI,
+    taxiSource: 'typical Ontario meter rates',
+  },
+  {
+    id: 'ottawa', name: 'Ottawa–Gatineau', timeZone: 'America/Toronto', at: [45.4215, -75.6972], radiusKm: 35, scale: 1.18,
+    xlScale: 0.88, evidence: 'estimated',
+    airports: [airport('YOW', 'Ottawa Airport', 45.3225, -75.6692, 5, 1.15, 1.21)],
     taxi: { flag: 4.0, perDistance: 1.9, waitingPerHour: 24, confidence: 'estimated' },
     taxiSource: 'Ottawa meter rates',
   },
   {
-    id: 'montreal', name: 'Montréal', timeZone: 'America/Toronto', at: [45.5017, -73.5673], radiusKm: 40, scale: 1.39,
-    airports: [airport('YUL', 'Montréal-Trudeau Airport', 45.4706, -73.7408, 4, 1.26, 1.11)],
+    id: 'montreal', name: 'Montréal', timeZone: 'America/Toronto', at: [45.5017, -73.5673], radiusKm: 40, scale: 1.06,
+    xlScale: 1.07, evidence: 'published-averages',
+    airports: [airport('YUL', 'Montréal-Trudeau Airport', 45.4706, -73.7408, 4, 1.65, 1.36)],
     // Commission des transports du Québec, daytime, taxes in (since 2022-09-12).
     taxi: { flag: 4.1, perDistance: 2.05, waitingPerHour: 46.2, confidence: 'official' },
     taxiSource: 'Québec regulated meter rates',
   },
   {
-    id: 'quebec-city', name: 'Québec City', timeZone: 'America/Toronto', at: [46.8139, -71.208], radiusKm: 35, scale: 1.63,
+    id: 'quebec-city', name: 'Québec City', timeZone: 'America/Toronto', at: [46.8139, -71.208], radiusKm: 35, scale: 1.42,
+    xlScale: 1.07, evidence: 'estimated',
     airports: [airport('YQB', 'Québec City Airport', 46.7911, -71.3933, 3)],
     taxi: { flag: 4.1, perDistance: 2.05, waitingPerHour: 46.2, confidence: 'official' },
     taxiSource: 'Québec regulated meter rates',
   },
   {
     id: 'halifax', name: 'Halifax', timeZone: 'America/Halifax', at: [44.6488, -63.5752], radiusKm: 35, scale: 1.22,
+    evidence: 'estimated',
     airports: [airport('YHZ', 'Halifax Airport', 44.8808, -63.5086, 4, 1.39, 1.0)],
     taxi: { flag: 3.8, perDistance: 1.8, waitingPerHour: 29.4, confidence: 'estimated' },
     taxiSource: 'Halifax meter rates',
   },
   {
-    id: 'winnipeg', name: 'Winnipeg', timeZone: MB, at: [49.8951, -97.1384], radiusKm: 35, scale: 1.17,
-    airports: [airport('YWG', 'Winnipeg Airport', 49.91, -97.2399, 4, 1.08, 1.04)],
+    id: 'st-johns', name: "St. John's", timeZone: 'America/St_Johns', at: [47.5615, -52.7126], radiusKm: 25, scale: 1.22,
+    evidence: 'estimated', lyft: false,
+    airports: [airport('YYT', "St. John's Airport", 47.6186, -52.7519, 3)],
+    taxi: { flag: 3.8, perDistance: 1.8, waitingPerHour: 29.4, confidence: 'estimated' },
+    taxiSource: 'typical Atlantic meter rates',
+  },
+  {
+    id: 'winnipeg', name: 'Winnipeg', timeZone: MB, at: [49.8951, -97.1384], radiusKm: 35, scale: 1.24,
+    evidence: 'estimated',
+    airports: [airport('YWG', 'Winnipeg Airport', 49.91, -97.2399, 4, 1.01, 0.98)],
     // City of Winnipeg maximum: $3.95, then 19¢ per 100 m or per 20 s waiting.
     taxi: { flag: 3.95, perDistance: 1.9, waitingPerHour: 34.2, confidence: 'official' },
     taxiSource: 'City of Winnipeg maximum meter rates',
   },
   {
-    id: 'saskatoon', name: 'Saskatoon', timeZone: 'America/Regina', at: [52.1332, -106.67], radiusKm: 30, scale: 1.1,
+    id: 'saskatoon', name: 'Saskatoon', timeZone: 'America/Regina', at: [52.1332, -106.67], radiusKm: 30, scale: 1.55,
+    xlScale: 0.85, evidence: 'estimated',
     airports: [airport('YXE', 'Saskatoon Airport', 52.1708, -106.6997, 3)],
     taxi: { flag: 3.85, perDistance: 1.9, waitingPerHour: 30, confidence: 'estimated' },
     taxiSource: 'typical prairie meter rates',
   },
   {
-    id: 'regina', name: 'Regina', timeZone: 'America/Regina', at: [50.4452, -104.6189], radiusKm: 30, scale: 1.1,
+    id: 'regina', name: 'Regina', timeZone: 'America/Regina', at: [50.4452, -104.6189], radiusKm: 30, scale: 1.25,
+    xlScale: 0.92, evidence: 'estimated',
     airports: [airport('YQR', 'Regina Airport', 50.4319, -104.6658, 3)],
     taxi: { flag: 3.85, perDistance: 1.9, waitingPerHour: 30, confidence: 'estimated' },
     taxiSource: 'typical prairie meter rates',
   },
   {
-    id: 'vancouver', name: 'Metro Vancouver', timeZone: 'America/Vancouver', at: [49.2827, -123.1207], radiusKm: 45, scale: 1.07,
-    airports: [airport('YVR', 'Vancouver Airport', 49.1967, -123.1815, 4, 1.79, 1.34)],
+    id: 'vancouver', name: 'Metro Vancouver', timeZone: 'America/Vancouver', at: [49.2827, -123.1207], radiusKm: 45, scale: 1.2,
+    xlScale: 0.94, evidence: 'published-averages',
+    airports: [airport('YVR', 'Vancouver Airport', 49.1967, -123.1815, 4, 1.6, 1.27)],
     // BC Passenger Transportation Board Rule 9, GST in: $3.75 for the first
     // 45.95 m, then 10¢ per 45.95 m; $38.93 per hour waiting.
     taxi: { flag: 3.75, perDistance: 2.1763, stepMetres: 45.95, waitingPerHour: 38.93, confidence: 'official' },
     taxiSource: 'BC Passenger Transportation Board common rates',
   },
   {
-    id: 'victoria', name: 'Victoria', timeZone: 'America/Vancouver', at: [48.4284, -123.3656], radiusKm: 30, scale: 1.76,
+    id: 'victoria', name: 'Victoria', timeZone: 'America/Vancouver', at: [48.4284, -123.3656], radiusKm: 30, scale: 1.49,
+    xlScale: 0.89, evidence: 'published-averages', lyft: false,
     airports: [airport('YYJ', 'Victoria Airport', 48.6469, -123.4258, 3)],
     taxi: { flag: 3.6, perDistance: 2.0, waitingPerHour: 41.7, confidence: 'estimated' },
     taxiSource: 'Victoria meter rates',
   },
+  {
+    id: 'kelowna', name: 'Kelowna', timeZone: 'America/Vancouver', at: [49.888, -119.496], radiusKm: 30, scale: 1.56,
+    xlScale: 0.9, evidence: 'estimated', lyft: false,
+    airports: [airport('YLW', 'Kelowna Airport', 49.9561, -119.3778, 3)],
+    taxi: { flag: 3.6, perDistance: 2.0, waitingPerHour: 41.7, confidence: 'estimated' },
+    taxiSource: 'typical BC meter rates',
+  },
 ];
 
 function caMarket(city: CaCity): Market {
+  const xlScale = city.xlScale ?? 1;
   return {
     id: city.id,
     name: city.name,
@@ -812,14 +884,16 @@ function caMarket(city: CaCity): Market {
     })),
     services: [
       // Edmonton's fitted Uber and Lyft rates, every size, scaled to this city.
-      ...EDMONTON_SERVICES.filter((s) => s.rates.kind === 'rideshare').map((s) => ({
-        ...s,
-        rates: scaleRates(s.rates as RideshareRates, city.scale),
-        checked: CHECKED_CA,
-      })),
+      ...EDMONTON_SERVICES.filter((s) => s.rates.kind === 'rideshare')
+        .filter((s) => city.lyft !== false || s.provider !== 'lyft')
+        .map((s) => ({
+          ...s,
+          rates: scaleRates(s.rates as RideshareRates, city.scale * (s.seats >= 6 ? xlScale : 1)),
+          checked: CHECKED_CA,
+        })),
       taxi('CA', { checked: CHECKED_CA, ...city.taxi }),
     ],
-    evidence: 'estimated',
+    evidence: city.evidence,
     taxiSource: city.taxiSource,
   };
 }
@@ -910,8 +984,8 @@ const FALLBACKS: Record<Country, Market> = {
   },
   CA: {
     ...caMarket({
-      id: 'ca-other', name: 'this area', timeZone: 'America/Toronto', at: [56, -96], radiusKm: 0, scale: 1.15,
-      airports: [], taxi: { flag: 4.0, perDistance: 1.9, waitingPerHour: 30, confidence: 'estimated' },
+      id: 'ca-other', name: 'this area', timeZone: 'America/Toronto', at: [56, -96], radiusKm: 0, scale: 1.2,
+      evidence: 'estimated', airports: [], taxi: { flag: 4.0, perDistance: 1.9, waitingPerHour: 30, confidence: 'estimated' },
       taxiSource: 'typical Canadian meter rates',
     }),
     fallback: true,
